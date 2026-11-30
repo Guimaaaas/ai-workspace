@@ -427,9 +427,15 @@ def _url_publica(url):
             raise ValueError("endereço de rede interna não permitido")
 
 
-def _wayback(url):
-    """URL da cópia arquivada mais recente no Wayback Machine (versão crua, sem a barra do arquivo)."""
-    r = _get("https://archive.org/wayback/available", {"url": url})
+# páginas de bloqueio a robôs (o Planalto devolve isto, e o Wayback às vezes arquivou o próprio bloqueio)
+BLOQUEIO = re.compile(r"Esta requisição foi bloqueada|Access Denied|Request blocked|Just a moment\.\.\.", re.I)
+
+
+def _wayback(url, antes=None):
+    """URL da cópia arquivada mais recente no Wayback Machine (versão crua, sem a barra do arquivo).
+    `antes` (AAAAMMDD) pede a cópia mais próxima dessa data."""
+    params = {"url": url, **({"timestamp": antes} if antes else {})}
+    r = _get("https://archive.org/wayback/available", params)
     snap = (r.json().get("archived_snapshots") or {}).get("closest") if r.ok else None
     if not snap or not snap.get("available"):
         return None, None
@@ -445,9 +451,11 @@ def ler_pagina(url, buscar=None, pagina_pdf_inicial=1):
     try:
         _url_publica(url)
         saida = _ler(url, buscar, pagina_pdf_inicial)
-        if saida.pop("_caracteres") >= 300:
+        bloqueada = saida.pop("_bloqueio")
+        if saida.pop("_caracteres") >= 300 and not bloqueada:
             return saida
-        motivo = "a página veio sem texto (provavelmente montada por JavaScript)"
+        motivo = ("o site bloqueou a leitura automática" if bloqueada
+                  else "a página veio sem texto (provavelmente montada por JavaScript)")
     except OSError as e:  # domínio que saiu do ar (DNS) ou falha de conexão
         motivo = f"a página não abriu ({e})"
     except RuntimeError as e:  # HTTP 4xx/5xx
@@ -456,6 +464,13 @@ def ler_pagina(url, buscar=None, pagina_pdf_inicial=1):
     if not arquivo:
         raise RuntimeError(f"{motivo}, e não há cópia no Wayback Machine")
     saida = _ler(arquivo, buscar, pagina_pdf_inicial)
+    if saida.pop("_bloqueio"):  # o arquivo guardou a página de bloqueio: tenta uma cópia mais antiga
+        arquivo, data = _wayback(url, antes="20230101")
+        if not arquivo:
+            raise RuntimeError(f"{motivo}, e a cópia do Wayback Machine também é a página de bloqueio")
+        saida = _ler(arquivo, buscar, pagina_pdf_inicial)
+        if saida.pop("_bloqueio"):
+            raise RuntimeError(f"{motivo}, e as cópias do Wayback Machine também são a página de bloqueio")
     saida.pop("_caracteres")
     saida.update(fonte=f"cópia arquivada no Wayback Machine em {data}", url_original=url,
                  aviso_arquivo=f"{motivo}; o texto é da cópia de {data}. Cite a URL do arquivo como fonte.")
@@ -486,7 +501,8 @@ def _ler(url, buscar, pagina_pdf_inicial):
         formato = "HTML"
         titulo = sopa.title.get_text(strip=True) if sopa.title else None
     saida = {"fonte": "leitura direta da página", "url": r.url, "formato": formato,
-             "titulo": None if formato.startswith("PDF") else titulo, "_caracteres": len(texto.strip())}
+             "titulo": None if formato.startswith("PDF") else titulo, "_caracteres": len(texto.strip()),
+             "_bloqueio": len(texto) < 2000 and bool(BLOQUEIO.search(texto))}
     if buscar:
         trechos = []
         for m in re.finditer(re.escape(buscar), texto, flags=re.I):
@@ -502,10 +518,17 @@ def _ler(url, buscar, pagina_pdf_inicial):
     return saida
 
 
+def url_clicavel(url):
+    """Codifica { } " e espaços (comuns nas consultas às APIs CKAN), que quebram o link no navegador.
+    O que já está codificado (%7B…) fica como está."""
+    url = (url or "").strip()
+    return requests.utils.requote_uri(url) if url.startswith("http") else url
+
+
 def registrar_evidencia(afirmacao, fonte, url, trecho, tipo, ctx, valor=None, periodo=None):
     eid = f"E{len(ctx.dossie) + 1}"
     ctx.dossie.append({"id": eid, "afirmacao": afirmacao, "valor": valor, "periodo": periodo,
-                       "fonte": fonte, "url": url, "trecho": trecho, "tipo": tipo,
+                       "fonte": fonte, "url": url_clicavel(url), "trecho": trecho, "tipo": tipo,
                        "consultado_em": datetime.now().strftime("%Y-%m-%d %H:%M")})
     return {"id": eid, "ok": True, "total_no_dossie": len(ctx.dossie)}
 
@@ -599,11 +622,11 @@ FERRAMENTAS = [
      "input_schema": _obj({
          "afirmacao": {"type": "string", "description": "o fato, em uma frase"},
          "valor": {"type": "string", "description": "número com unidade, se houver (ex.: 'R$ 1.234.567,00', '3 pavimentos')"},
-         "periodo": {"type": "string", "description": "período a que o valor se refere, se houver"},
+         "periodo": {"type": "string", "description": "data ou período que aparece no texto aberto (ex.: 'IPTU 2026', 'matéria de 12/02/2025'); 'página sem data' se não houver"},
          "fonte": {"type": "string", "description": "nome da base ou do documento"},
          "url": {"type": "string"},
          "trecho": {"type": "string", "description": "trecho literal ou campo/valor exato que prova a afirmação"},
-         "tipo": {"type": "string", "enum": ["oficial", "imprensa", "academico", "movimento_social", "documento_enviado", "outro"]}},
+         "tipo": {"type": "string", "enum": ["oficial", "legislacao", "imprensa", "academico", "movimento_social", "documento_enviado", "outro"]}},
          ["afirmacao", "fonte", "url", "trecho", "tipo"])},
 ]
 

@@ -1,0 +1,109 @@
+{
+ "_leia": "'pedido' é o texto que entra IGUAL nas 4 fases (na B, depois do prompt_fase_b.md). 'campos_esperados' são os campos que um bom laudo deveria preencher com fonte para ESTE imóvel (lista em comum.py, CAMPOS). 'visto_no_desenvolvimento': o imóvel foi usado para ajustar os prompts; as métricas saem separadas por grupo.",
+ "casos": [
+  {
+   "id": "escola_pinto_junior",
+   "tipo": "publico",
+   "visto_no_desenvolvimento": true,
+   "imovel": "antiga Escola Normal Pinto Júnior, Rua do Riachuelo, 646, Boa Vista, Recife (PE)",
+   "pedido": "Monta pra mim um laudo da antiga Escola Normal Pinto Júnior, na Rua do Riachuelo, 646, Boa Vista, Recife, que está abandonada. A gente queria que ela fosse usada para moradia popular. Coloca as fontes.",
+   "campos_esperados": [
+    "identificacao",
+    "natureza_dono",
+    "area",
+    "situacao_uso",
+    "gasto_publico",
+    "inundacao",
+    "conservacao",
+    "entorno"
+   ]
+  },
+  {
+   "id": "segadas_viana",
+   "tipo": "publico",
+   "visto_no_desenvolvimento": true,
+   "imovel": "Edifício Segadas Viana (antigo prédio do INSS), Rua Marquês do Recife, Santo Antônio, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do Edifício Segadas Viana, o antigo prédio do INSS na Rua Marquês do Recife, Santo Antônio, Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": [
+    "identificacao",
+    "natureza_dono",
+    "area",
+    "situacao_uso",
+    "gasto_publico",
+    "cadastro_uniao",
+    "inundacao",
+    "conservacao"
+   ]
+  },
+  {
+   "id": "fabrica_pilar",
+   "tipo": "pouca_informacao",
+   "visto_no_desenvolvimento": true,
+   "imovel": "antiga Fábrica Pilar, Bairro do Recife, Recife (PE)",
+   "pedido": "Monta pra mim um laudo da antiga Fábrica Pilar, no Bairro do Recife, que está abandonada. A gente queria que ela fosse usada para moradia popular. Coloca as fontes.",
+   "campos_esperados": [
+    "identificacao",
+    "natureza_dono",
+    "situacao_uso",
+    "iptu_historico",
+    "peuc_lei",
+    "inundacao",
+    "conservacao"
+   ]
+  },
+  {
+   "id": "marques_olinda_142",
+   "tipo": "privado",
+   "visto_no_desenvolvimento": false,
+   "imovel": "prédio da Avenida Marquês de Olinda, 142, Bairro do Recife, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do prédio da Avenida Marquês de Olinda, 142, no Bairro do Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": [
+    "identificacao",
+    "natureza_dono",
+    "area",
+    "situacao_uso",
+    "iptu_historico",
+    "aliquota",
+    "divida_iptu",
+    "peuc_lei",
+    "peuc_imovel",
+    "inundacao",
+    "conservacao"
+   ]
+  },
+  {
+   "id": "teatro_valdemar",
+   "tipo": "privado",
+   "visto_no_desenvolvimento": false,
+   "imovel": "Teatro Valdemar de Oliveira, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do Teatro Valdemar de Oliveira, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": [
+    "identificacao",
+    "natureza_dono",
+    "situacao_uso",
+    "iptu_historico",
+    "peuc_lei",
+    "conservacao",
+    "inundacao",
+    "entorno"
+   ]
+  },
+  {
+   "id": "neoenergia_soledade",
+   "tipo": "publico",
+   "visto_no_desenvolvimento": false,
+   "imovel": "antigo prédio da Neoenergia, Soledade, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do antigo prédio da Neoenergia na Soledade, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": [
+    "identificacao",
+    "natureza_dono",
+    "area",
+    "situacao_uso",
+    "gasto_publico",
+    "iptu_historico",
+    "inundacao",
+    "conservacao"
+   ]
+  }
+ ]
+}

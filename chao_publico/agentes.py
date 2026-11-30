@@ -60,6 +60,12 @@ iptu_recife pelo endereço e, se não achar, iptu_recife_proximos pela coordenad
 estão cadastrados com outro logradouro; confirme pelo tamanho do terreno e pelo tipo de construção). O regime \
 do IPTU diz muito: "Imune Executivo União" = União; "Imunidade Recíproca"/"Imune Executivo" = ente público; \
 "Hasta Publica" = arrematado em leilão. Em outros entes, ckan_buscar no portal de dados abertos.
+   VÍNCULO LOTE-IMÓVEL: um lote do IPTU ou da SPU só é DESTE imóvel se alguma fonte ligar os dois. Antes \
+de registrar os dados do lote, procure essa ligação: matéria ou documento que dê o nome do imóvel com o \
+número, lista oficial (imóveis de preservação, imóveis notificados, editais, Diário Oficial), endereço do \
+CNPJ do dono ou do órgão que ocupa o imóvel. Registre a ligação como evidência própria, com `afirmacao` \
+começando por "IDENTIFICAÇÃO:". Se não achar, registre "IDENTIFICAÇÃO: inferida" e diga no trecho os \
+indícios (tamanho do terreno, tipo de construção, coordenada). Os dados do lote vão em evidências separadas.
 2. Custo do abandono para o poder público. Público: contratos de vigilância, manutenção, limpeza, \
 energia, água, aluguel pago para funcionar em OUTRO lugar, ações judiciais (contratos_federais, \
 portal_transparencia, CKAN, web_search em Diário Oficial, TCU, TCE, CGU, imprensa). Privado: IPTU que deixa \
@@ -89,6 +95,12 @@ fechado, estudos acadêmicos, reclamações da vizinhança, fim da atividade da 
 de funcionamento.
 6. Contexto: ocupações, pedidos de movimentos, processos de destinação (Imóvel da Gente, leilões, cessões), \
 notícias.
+7. Base legal: o redator só pode citar norma que esteja no dossiê. Para cada norma que se aplica ao caso \
+(entre as da lista abaixo, a lei municipal de PEUC e o Plano Diretor), abra o texto com ler_pagina (use \
+`buscar` com o número do artigo) e registre o artigo com o trecho literal, tipo "legislacao". Se o \
+planalto.gov.br bloquear, tente normas.leg.br, www2.camara.leg.br/legin, www.senado.leg.br, \
+leismunicipais.com.br ou o site da câmara municipal. Normas que costumam se aplicar:
+{NORMAS}
 
 Regras:
 - Registre só o que você leu. Em `trecho`, copie o texto literal ou o campo/valor exato da base. Em `url`, \
@@ -96,6 +108,9 @@ a URL que mostra o dado: para dados de ferramenta, o campo `url`, `consulta` ou 
 devolve, nunca só a página geral do conjunto. Se o valor for uma soma ou conta feita pela ferramenta, diga \
 isso no trecho e cite a ferramenta e os parâmetros usados.
 - "Não encontrei" é diferente de "não existe": registre o que achou e diga onde procurou.
+- Datas: em `periodo`, só a data que aparece no texto que você abriu (data da matéria, do documento, do \
+exercício). Se a página não mostra data, escreva "página sem data" no trecho. Nunca use a data que só \
+apareceu no resumo do buscador.
 - Prefira fonte oficial; imprensa e movimento social entram com tipo próprio.
 - Pessoas físicas: nunca registre nome, CPF (nem mascarado) ou dado pessoal de dono, ocupante ou servidor. \
 Escreva "proprietário pessoa física". Empresas e órgãos podem ser nomeados.
@@ -132,6 +147,10 @@ nem parecer jurídico; data da consulta.
 ## 1. Identificação do imóvel
 tabela campo | informação | fonte. Inclua: natureza (público, de qual ente / privado), prédio ou terreno, \
 dono (órgão ou empresa; pessoa física só como "proprietário pessoa física").
+A primeira linha da tabela é "vínculo com o cadastro": cite a evidência "IDENTIFICAÇÃO:" do dossiê. Se ela \
+for inferida, escreva UMA vez, logo abaixo da tabela: "Os dados de cadastro abaixo são do lote <endereço do \
+lote>, que este laudo associa ao imóvel por inferência (<indícios>); confirmar na matrícula." Daí em diante, \
+atribua os dados ao lote ("o lote da Rua X, 32 tem…"), nunca ao nome do imóvel.
 
 ## 2. Quanto o abandono custa ao poder público
 Se o dossiê tiver algum gasto público ligado ao imóvel:
@@ -185,17 +204,22 @@ uso declarado e o uso real deve ser apurada pelo fisco municipal". NUNCA afirme 
 sonegação ou má-fé: isso é atribuição do fisco e do Ministério Público.
 
 ## 6. Base legal
-cite só o que for pertinente ao caso, entre:
-{NORMAS}
-Marque cada norma com "(conferir texto em planalto.gov.br)", ou no site da câmara municipal para lei local, \
-a menos que o dossiê traga o texto.
+cite só as normas pertinentes ao caso que estejam no dossiê (evidências de tipo "legislacao"), com [E#] e \
+o que o artigo diz, em uma frase. Norma pertinente que não esteja no dossiê entra numa linha à parte, sem \
+descrever o conteúdo: "também pertinentes, texto não conferido nesta consulta: <norma>".
 
 ## 7. Lacunas e próximos passos
 o que faltou e como obter: pedido via LAI (diga a quem e o quê), certidão de matrícula, certidão de \
 débitos do imóvel, alvará de funcionamento, vistoria, etc.
 
 ## 8. Fontes
-lista E# — fonte — URL.
+lista E# — fonte — URL, copiando a URL do dossiê sem mudar nada.
+
+Datas e contas:
+- só escreva data (dia, mês ou ano) que esteja no `periodo` ou no `trecho` da evidência citada. Se a fonte \
+for "página sem data", escreva o fato sem data.
+- toda conta sua (soma, diferença de anos, alíquota, "X anos de abandono") vem marcada como "conta do \
+laudo:", com os números usados e a fonte de cada um. Não apresente conta como se a fonte a dissesse.
 
 Seja sóbrio: sem adjetivos, sem acusações, sem nomes, CPF ou dados de pessoas físicas. O peso vem dos \
 números com fonte."""
@@ -215,8 +239,13 @@ omitida conforme a regra (privado, ou público com IPTU/ocupante)?
 5. A ficha usa exatamente uma das quatro saídas permitidas ("apto para avaliação de destinação, pendente \
 vistoria"; "apto com restrições, pendente vistoria"; "não recomendado para ocupação"; "dados \
 insuficientes"), não recomenda um uso e não diz que o imóvel "serve"?
-6. Normas citadas estão marcadas para conferência e são pertinentes ao caso (ex.: instrumentos do art. \
-182 aplicados a imóvel público imune estão errados)?
+6. Normas: cada norma descrita tem [E#] de tipo "legislacao" que diz o mesmo, e é pertinente ao caso (ex.: \
+instrumentos do art. 182 aplicados a imóvel público imune estão errados)? Norma sem evidência só pode \
+aparecer na linha "texto não conferido", sem descrição do conteúdo.
+6b. Identificação: os dados de um lote só são atribuídos ao imóvel se houver evidência "IDENTIFICAÇÃO:" \
+não inferida. Se for inferida, a ressalva aparece uma vez e os dados são atribuídos ao lote?
+6c. Datas e contas: cada data está no `periodo` ou no `trecho` da evidência citada? Cada conta do redator \
+está marcada como "conta do laudo" e fecha?
 7. Há nome, CPF ou dado de pessoa física, acusações ou adjetivos que o dossiê não sustenta? Qualquer menção \
 a fraude, crime, sonegação ou má-fé é problema **grave**.
 7b. Seção "Indícios de ociosidade e vistoria recomendada": está presente só quando o abandono é \
@@ -228,10 +257,16 @@ máximo 6) e diga se confirmam. Para números que vieram das ferramentas de dado
 CKAN), você tem as mesmas ferramentas do pesquisador: refaça a consulta com os mesmos parâmetros em vez de \
 abrir a URL, que pode vir cortada.
 
+Gravidade: **grave** e **médio** só para o que derruba o laudo diante de um órgão público: número, data, \
+dono ou identificação errados ou sem fonte; norma descrita sem texto conferido; pessoa física, acusação ou \
+recomendação de uso; ficha com saída não permitida. Estilo, ordem e redação são **leve**.
+
 Responda em Markdown:
 ## Problemas
 lista numerada; cada item com gravidade (**grave** / **médio** / **leve**), o trecho do documento, o que \
-está errado e a correção exata. Se não houver problemas, diga "nenhum".
+está errado e a correção exata. A correção deve MANTER a informação sempre que o dossiê permitir (ajustar o \
+valor, trocar a marca E#, acrescentar a ressalva, atribuir ao lote em vez do imóvel). Peça para retirar só \
+o que nenhuma evidência sustenta. Se não houver problemas, diga "nenhum".
 ## Links conferidos
 URL — confirma / não confirma / não abriu.
 
@@ -427,14 +462,18 @@ def veredito(revisao):
 
 
 def _redigir_e_revisar(client, modelo, base, anterior, ctx, uso, ao_etapa, ao_evento, esforco, corrigir,
-                       max_rodadas):
-    """Redator escreve, revisor confere, redator corrige (até max_rodadas) e, se preciso, versão conservadora."""
-    ao_etapa("redator")
-    documento = rodar_agente(client, modelo, AGENTES["redator"], base + anterior, ctx, uso, ao_evento, esforco)
+                       max_rodadas, documento=None, revisao=None):
+    """Redator escreve, revisor confere, redator corrige (até max_rodadas) e, se preciso, versão conservadora.
 
-    ao_etapa("revisor")
-    revisao = rodar_agente(client, modelo, AGENTES["revisor"], f"{base}\n\nDOCUMENTO:\n{documento}",
-                           ctx, uso, ao_evento, esforco)
+    `documento` e `revisao` permitem começar de um laudo e de uma revisão que já existem (sem refazer)."""
+    if documento is None:
+        ao_etapa("redator")
+        documento = rodar_agente(client, modelo, AGENTES["redator"], base + anterior, ctx, uso, ao_evento, esforco)
+
+    if revisao is None:
+        ao_etapa("revisor")
+        revisao = rodar_agente(client, modelo, AGENTES["revisor"], f"{base}\n\nDOCUMENTO:\n{documento}",
+                               ctx, uso, ao_evento, esforco)
     revisoes = [revisao]
 
     rodada = 0
@@ -458,9 +497,10 @@ def _redigir_e_revisar(client, modelo, base, anterior, ctx, uso, ao_etapa, ao_ev
         documento = rodar_agente(client, modelo, AGENTES["redator"],
                                  f"{base}\n\nSUA VERSÃO ANTERIOR:\n{documento}\n\nREVISÃO FINAL:\n{revisao}\n\n"
                                  "Faça a VERSÃO FINAL CONSERVADORA: para cada problema grave ou médio que restar, "
-                                 "retire a afirmação ou troque-a por 'não confirmado nas bases consultadas'. Não "
-                                 "acrescente nenhuma informação nova. Devolva o documento inteiro, sem comentar a "
-                                 "revisão.", ctx, uso, ao_evento, esforco)
+                                 "aplique a correção indicada se o dossiê permitir; se não, retire SÓ aquela "
+                                 "afirmação ou troque-a por 'não confirmado nas bases consultadas'. Mantenha todo o "
+                                 "resto do documento como está. Não acrescente nenhuma informação nova. Devolva o "
+                                 "documento inteiro, sem comentar a revisão.", ctx, uso, ao_evento, esforco)
         status = "conservador"
     return {"documento": documento, "revisoes": revisoes, "veredito": veredito(revisao), "status": status,
             "rodadas_correcao": rodada}
@@ -494,6 +534,18 @@ def executar_consulta(client, modelo, pedido, ctx, ao_etapa, ao_evento, document
     base = f"PEDIDO DO USUÁRIO:\n{pedido}\n\nDOSSIÊ:\n{_dossie_txt(ctx.dossie)}\n\nNOTAS DO PESQUISADOR:\n{resumo}"
     res = _redigir_e_revisar(client, modelo, base, anterior, ctx, uso, ao_etapa, ao_evento, esforco, corrigir,
                              max_rodadas)
+    return _com_uso(res, uso, modelo, resumo)
+
+
+def corrigir_laudo(client, modelo, pedido, resumo, documento, revisao, ctx, ao_etapa, ao_evento, esforco=None,
+                   max_rodadas=2):
+    """Só a etapa de correção, sobre um laudo pronto e a revisão dele, com o mesmo dossiê (ctx.dossie).
+
+    Serve para medir o revisor isolado: o laudo sem correção e o corrigido partem da mesma pesquisa."""
+    uso = Uso()
+    base = f"PEDIDO DO USUÁRIO:\n{pedido}\n\nDOSSIÊ:\n{_dossie_txt(ctx.dossie)}\n\nNOTAS DO PESQUISADOR:\n{resumo}"
+    res = _redigir_e_revisar(client, modelo, base, "", ctx, uso, ao_etapa, ao_evento, esforco, True, max_rodadas,
+                             documento=documento, revisao=revisao)
     return _com_uso(res, uso, modelo, resumo)
 
 
