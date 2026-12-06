@@ -37,8 +37,13 @@ ficha: **C**enário · **U**suário · **P**roblema · **T**ecnologia, cada um *
 | [Hallucination-Free? Assessing the Reliability of Leading AI Legal Research Tools](https://doi.org/10.1111/jels.12413) (Magesh, Surani, Dahl, Suzgun, Manning, Ho, 2025) | Journal of Empirical Legal Studies · fora da computação | jurídico | avaliação pré-registrada de Lexis+ AI e Westlaw AI: mesmo com RAG em base jurídica, erram ou citam fonte que não sustenta a afirmação em 17% a 33% das respostas. motivação no § 0. | ≠ ≈ ≈ ≈ | Crossref (DOI) |
 | [A aplicação do Parcelamento, Edificação ou Utilização Compulsórios (PEUC)](https://www.scielo.br/j/urbe/a/53jR6hSRpxT378PTHk7pGbx/?lang=pt) | Urbe (SciELO) · fora da computação | política urbana | o levantamento citado (Denaldi et al., 2015) diz que, até jan/2014, só 8 dos 288 municípios com mais de 100 mil habitantes tinham aplicado o PEUC. evidência de que a seção fiscal do laudo ataca um problema real. **número tirado de resumo de busca: conferir no texto.** | = ≠ = ≠ | só busca; autores não |
 
-### 1.3 · sugestão para os 3 artigos do § 4 do cmp.md
+### 1.3 · os 3 artigos do § 4 do cmp.md
 
+**adotado em 05/12/2026:** RequestAtlas, Situating Datasets e EpiNarrate (RequestAtlas e Situating
+conferidos no Crossref; EpiNarrate na API do arXiv: Datta, Venkatramanan, Lewis et al., jul/2026). o
+Situating Datasets ficou no lugar do ASHABot porque tem o mesmo usuário (movimento de moradia, `≈ = ≈ ≠`).
+
+a sugestão original era:
 - **RequestAtlas** (CSCW, A1): o fluxo de pedido de informação.
 - **ASHABot** (CHI, A1): IA ancorada em fonte oficial, com especialista humano na linha de frente, no Sul Global.
 - **EpiNarrate** (arXiv, a única vaga permitida): a mesma arquitetura e a prova de que um LLM sozinho erra.
@@ -68,19 +73,23 @@ inglês (`enwiki-20230401`), supõe um texto sobre uma entidade só (biografia) 
    - **é verdadeira?** quando não há citação (comum no LLM puro), o verificador busca a fonte sozinho.
 3. **calcular** a nota e as demais métricas (2.3).
 
-### 2.2 · as 4 fases (versões comparadas)
+### 2.2 · as fases (versões comparadas)
 
-as quatro rodam sobre os mesmos imóveis.
+todas rodam sobre os mesmos imóveis, com o mesmo pedido. C2 e D2 foram acrescentadas depois da primeira
+rodada, com as correções que os erros dela pediram (2.7).
 
 | fase | versão | o que é | o que isola |
 |:--|:--|:--|:--|
-| **A** | Claude puro | claude.ai com busca na web e o pedido "monta um laudo técnico do prédio X…" | o que um movimento faria hoje |
-| **B** | Claude com o nosso prompt | um agente só, com o prompt do redator e busca na web | o valor do **prompt** |
-| **C** | Chão Público sem revisor | os agentes com a correção desligada (opção do modo desenvolvedor) | o valor das **ferramentas e do dossiê** |
-| **D** | Chão Público completo | o fluxo de hoje | o valor do **revisor** |
+| **A** | Claude puro | claude.ai com busca na web, conta nova e memória desligada, e o pedido do movimento | o que um movimento faria hoje |
+| **B** | Claude com o nosso prompt | um agente só, automático, com busca e leitura na web e um prompt neutro de laudo com fonte | o valor do **prompt** |
+| **C** | Chão Público sem revisor | os agentes com a correção desligada | o valor das **ferramentas e do dossiê** |
+| **D** | Chão Público completo | o fluxo da primeira rodada | o valor do **revisor** |
+| **C2** | Chão Público v2 sem revisor | a v2: vínculo lote-imóvel provado ou declarado inferido, texto das leis lido, datas só da página, links codificados | o valor das **melhorias** |
+| **D2** | Chão Público v2 completo | a correção do revisor sobre o laudo e o dossiê da C2 | o valor do **revisor**, sem a sorte de uma pesquisa nova |
 
 leitura: se B ficar perto de D, a vantagem é só o prompt. se C ganhar de B, as ferramentas se pagam. se D
-ganhar de C, o revisor se paga.
+ganhar de C, o revisor se paga. na primeira rodada, a D refazia a pesquisa, e D−C misturava o revisor com a
+sorte da pesquisa; a D2 corrige isso.
 
 ### 2.3 · métricas, por versão
 
@@ -105,20 +114,82 @@ ganhar de C, o revisor se paga.
 ### 2.5 · tamanho
 
 - 5 a 8 imóveis no Recife: prédio público, prédio privado e pelo menos um caso com pouca informação.
-- 4 fases × 6 imóveis = 24 laudos, de 30 a 60 afirmações cada.
+- 4 fases × 6 imóveis = 24 laudos, de 30 a 60 afirmações cada (no fim, foram 6 fases e 36 laudos: 2.7).
 - o maior custo é rodar o Chão Público (C e D); o verificador sai barato num modelo menor.
 - trabalho humano: escolher os imóveis, rodar a fase A no claude.ai e anotar as 100 afirmações de calibração.
 
-### 2.6 · o código (a fazer em `chao_publico/avaliacao/`)
+### 2.6 · o código (feito, em [`chao_publico/avaliacao/`](../chao_publico/avaliacao/README.md))
 
 | arquivo | o que faz |
 |:--|:--|
-| `extrair.py` | laudo → lista de afirmações atômicas, cada uma com o [E#] citado, se houver |
+| `rodar.py` | gera os laudos de cada fase (a A sai como texto para colar no claude.ai) |
+| `extrair.py` | laudo → lista de afirmações atômicas, cada uma com o [E#] ou a URL citada, mais as violações de regra |
 | `verificar.py` | abre a fonte citada (ou busca uma) e rotula: sustentada, não sustentada, contradita. reaproveita `ler_pagina` e as consultas de `fontes.py` |
-| `metricas.py` | FActScore, contradição, cobertura e violações; gera um CSV por fase |
-| `calibrar.py` | compara os rótulos do verificador com a anotação humana e mede a concordância |
+| `metricas.py` | FActScore, precisão da citação, contradição, cobertura e violações, por laudo e por fase, e as comparações pareadas |
+| `calibrar.py` | sorteia a amostra cega para anotação humana e mede concordância, kappa e erro do FActScore |
 
-cerca de 300 linhas: metade do trabalho (abrir páginas, consultar bases) já existe no Chão Público.
+### 2.7 · resultado
+
+laudos gerados entre 22 e 26/11/2026 (a fase A entre 13 e 24/11, à mão no claude.ai) e verificados até
+27/11/2026. 6 imóveis do centro do Recife: 3 usados no desenvolvimento (Escola Pinto Júnior, Edifício Segadas
+Viana, Fábrica Pilar) e 3 novos (Marquês de Olinda 142, Teatro Valdemar de Oliveira, Neoenergia da
+Soledade). 6 fases × 6 imóveis = 36 laudos, cerca de 2.600 afirmações. resultados completos em
+`chao_publico/dados/avaliacao/metricas/resumo.md` (fora do Git).
+
+| fase | FActScore | contradição | cobertura | citação precisa | violações/laudo | US$/laudo |
+|:--|--:|--:|--:|--:|--:|--:|
+| A · Claude puro (claude.ai) | 85% | 1% | 59% | 84% | 1,0 | — |
+| B · Claude com o nosso prompt | 90% | 0% | 92% | 89% | 0 | 1,56 |
+| C · Chão Público sem revisor | 91% | 0% | 94% | 89% | 0 | 1,71 |
+| D · Chão Público completo | 91% | 0% | 90% | 89% | 0 | 2,62 |
+| C2 · v2 sem revisor | 95% | 0% | 90% | 93% | 0 | 2,35 |
+| D2 · v2 completo | 95% | 0% | 92% | 94% | 0 | 3,20 |
+
+custo em equivalente da API (os laudos rodaram no modo assinatura).
+
+comparações pareadas (mesmos 6 imóveis; "6/6" = melhorou em todos):
+
+| comparação | FActScore | cobertura | leitura |
+|:--|--:|--:|:--|
+| B − A (o prompt) | +5 (5/6) | **+33 (6/6)** | o maior ganho, e as violações caem de 1,0 para 0 |
+| C − B (ferramentas e dossiê) | +2 (3/6) | +2 | empate |
+| D − C (revisor, v1) | 0 | −4 | empate |
+| C2 − C (melhorias da v2) | +4 (5/6) | −4 | ganho de precisão, com um pouco menos de cobertura |
+| D2 − C2 (revisor, v2) | 0 | +2 | o revisor quase não muda a nota |
+| **D2 − B (o sistema contra o prompt sozinho)** | **+6 (6/6)** | 0 | a única vantagem do sistema que aparece nos 6 imóveis; citação precisa também +6 (6/6) |
+
+**calibração (cuidado 2.4.1).** 100 afirmações das fases A a D, sorteadas e anotadas às cegas (primeira
+passada com outra IA, e as 17 discordâncias conferidas à mão). FActScore humano: A 80%, B 100%, C 96%, D 92%.
+
+| verificador | concordância | kappa | erro do FActScore | aceitou o que o humano reprovou |
+|:--|--:|--:|--:|--:|
+| v1 (primeira rodada) | 90% | 0,50 | 6 p.p. | 2 |
+| v2 (o que deu a tabela acima) | 84% | 0,20 | 6 p.p. | 5 |
+
+o erro de 6 pontos fica bem acima dos 2 do FActScore original e perto do tamanho das diferenças entre B, C, D,
+C2 e D2. o kappa baixo vem em parte do desequilíbrio (92 das 100 afirmações são sustentadas para o humano).
+
+**o que dá para afirmar:**
+1. o Claude sozinho, do jeito que um movimento usaria hoje (A), entrega o laudo menos completo e menos
+   confiável: 59% de cobertura e 1 violação de regra por laudo, contra 90% a 94% e nenhuma nas outras
+   fases. a diferença é grande, aparece nos 6 imóveis e é confirmada pela anotação humana (A 80% contra 92%
+   a 100%).
+2. a maior parte desse ganho já vem do prompt (B). os agentes da v2 (D2) somam uns 6 pontos de FActScore e
+   de citação precisa sobre o prompt sozinho, nos 6 imóveis, mas a diferença está dentro do erro do
+   verificador: é indício, não prova.
+3. o revisor não mostrou ganho mensurável em nenhuma das duas versões, e custa de US$ 0,85 a 0,91 a mais
+   por laudo.
+
+**como os cuidados de 2.4 foram cumpridos:**
+1. calibração: feita, com o resultado acima.
+2. verificador de outro modelo: Claude Sonnet 5.5 verificando laudos do Claude Opus 5.5. é outro modelo,
+   mas do mesmo provedor; por isso a anotação humana é o que sustenta a nota, e isso entra como limitação.
+3. mesmas condições: o mesmo pedido em todas as fases e as fases automáticas na mesma semana; a fase A
+   ficou mais espalhada (13 a 24/11) por falta de créditos no claude.ai.
+
+**limitações:** 6 imóveis de uma cidade só; os 3 imóveis do desenvolvimento ajudaram a ajustar os prompts
+(nos 3 novos, D2 e B ficam mais perto, 97% e 95%, do que nos 3 vistos, 93% e 84%); nenhum movimento usou o laudo; a C2 e a D2 não têm
+anotação humana própria.
 
 **como escrever no trabalho:** "adaptamos o método do FActScore (Min et al., EMNLP 2023) para textos com
 citação: cada afirmação é verificada contra a fonte que o próprio laudo cita, como no ALCE (Gao et al., EMNLP
