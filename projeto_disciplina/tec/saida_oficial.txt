@@ -1,0 +1,82 @@
+
+==================================================
+Prompt: List your tools
+==================================================
+Claude: Here's what I can use in this session.
+
+**Files and code**
+- **Read**: open files, including images, PDFs and Jupyter notebooks.
+- **Write**: create a file or overwrite one.
+- **Edit**: replace exact text inside a file.
+- **Glob**: find files by name pattern.
+- **Grep**: search file contents (built on ripgrep).
+
+**Shell**
+- **PowerShell**: the main shell here (Windows PowerShell 5.1).
+- **Bash**: Git Bash, for POSIX commands and scripts.
+
+**Agents and coordination**
+- **Agent**: starts a subagent. Types are general-purpose, Explore, Plan, claude, statusline-setup, web-fetch, or a fork of me.
+- **ListAgents**: lists agents and sessions I can message.
+- **Skill**: runs a packaged workflow (the list is below).
+- **ScheduleWakeup**: sets when to check back during a self-paced `/loop`.
+- **ReportFindings**: reports code-review results in a structured list.
+- **ToolSearch**: loads the deferred tools below so I can call them.
+
+**Deferred tools (loaded with ToolSearch when needed)**
+- **Web:** WebSearch. I can also read pages through the web-fetch agent.
+- **Scheduling and monitoring:** CronCreate, CronList, CronDelete, Monitor, RemoteTrigger, PushNotification
+- **Agents:** SendMessage, TaskStop
+- **Git worktrees:** EnterWorktree, ExitWorktree
+- **Other:** NotebookEdit, DesignSync
+- **Calculator (MCP):** add, subtract, multiply, divide, power, sqrt
+
+**Skills**
+- **Code:** code-review, simplify, security-review, init, run
+- **Charts:** dataviz
+- **Documents and files:** docs, docx, pdf, pptx, xlsx, google-workspace
+- **Scheduling:** loop, schedule
+- **Research:** deep-research
+- **Claude settings and mods:** update-config, keybindings-help, fewer-permission-prompts, plugin-authoring, statusline-setup (an agent type rather than a skill)
+- **Claude API reference:** claude-api
+- **Browser and desktop control:** built-in-browser, chrome-browser, computer-use
+- **Other:** skill-creator, import-memory, morning
+Result ended
+Cost: $0.193408
+
+==================================================
+Prompt: Calculate 15 + 27
+==================================================
+Claude: 15 + 27 = **42**
+Result ended
+Cost: $0.067316
+
+==================================================
+Prompt: What is 100 divided by 7?
+==================================================
+Claude: 100 ÷ 7 = 14.285714… (the "285714" part repeats forever). That's 14 with a remainder of 2, which you can also write as 14 2/7. Rounded, it's about 14.29.
+Result ended
+Cost: $0.068504
+
+==================================================
+Prompt: Calculate the square root of 144
+==================================================
+Claude: The square root of 144 is **12**, because 12 × 12 = 144.
+Result ended
+Cost: $0.067989
+
+==================================================
+Prompt: What is 2 raised to the power of 8?
+==================================================
+Claude: 2⁸ = **256**
+Result ended
+Cost: $0.067201
+
+==================================================
+Prompt: Calculate (12 + 8) * 3 - 10
+==================================================
+Claude: (12 + 8) × 3 − 10 = **50**
+
+Parentheses first: 12 + 8 = 20. Then 20 × 3 = 60, and 60 − 10 = 50.
+Result ended
+Cost: $0.068447
