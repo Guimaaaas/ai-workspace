@@ -120,9 +120,9 @@ def display_message(msg):
     elif isinstance(msg, AssistantMessage):
         for block in msg.content:
             if isinstance(block, TextBlock):
-                print(f"Claude: {block.text}")
+                print(f"Laudo: {block.text}")  # tec: saída como trecho de laudo
             elif isinstance(block, ToolUseBlock):
-                print(f"Using tool: {block.name}")
+                print(f"Conta feita pela ferramenta: {block.name}")  # tec
                 # Show tool inputs for calculator
                 if block.input:
                     print(f"  Input: {block.input}")
@@ -168,18 +168,25 @@ async def main():
     )
 
     # Example prompts to demonstrate calculator usage
+    # tec: entrada trocada por um imóvel real do piloto do Chão Público
+    # (dados abertos do IPTU do Recife, 2026, consultados em 25/11/2026)
+    imovel = (
+        "Fábrica do Pilar, Av. Militar, 84, Bairro do Recife, Recife (PE). "
+        "IPTU 2026 (dados abertos da Prefeitura do Recife): valor venal "
+        "R$ 5.523.121,95; IPTU cobrado R$ 110.462,44; regime Normal. "
+    )
     prompts = [
-        "List your tools",
-        "Calculate 15 + 27",
-        "What is 100 divided by 7?",
-        "Calculate the square root of 144",
-        "What is 2 raised to the power of 8?",
-        "Calculate (12 + 8) * 3 - 10",  # Complex calculation
+        imovel + "Qual a alíquota efetiva do IPTU? Use a calculadora.",
+        imovel + "Se a Prefeitura aplicasse o IPTU progressivo do Estatuto da "
+        "Cidade (art. 7: a alíquota dobra a cada ano, com teto de 15%), quanto "
+        "seria cobrado no 5º ano, com o mesmo valor venal? Use a calculadora.",
+        imovel + "Escreva 3 linhas de laudo para um movimento de moradia com "
+        "esses números, dizendo de onde vem cada um.",
     ]
 
     for prompt in prompts:
         print(f"\n{'=' * 50}")
-        print(f"Prompt: {prompt}")
+        print(f"Pergunta sobre o imóvel: {prompt}")  # tec
         print(f"{'=' * 50}")
 
         async with ClaudeSDKClient(options=options) as client:
