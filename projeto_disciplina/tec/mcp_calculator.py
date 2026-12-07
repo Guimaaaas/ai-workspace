@@ -97,6 +97,12 @@ async def power(args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# tec: o que a saída guarda para montar a ficha do laudo depois de cada pergunta
+contas_da_calculadora = []  # resultado de cada conta feita pela calculadora
+tools_fora_do_escopo = []  # tools do sistema que o agente tentou usar
+_pedidos_a_calculadora = {}  # id do pedido -> nome da tool
+
+
 def display_message(msg):
     """Display message content in a clean format."""
     from claude_agent_sdk import (
@@ -117,12 +123,23 @@ def display_message(msg):
                 print(
                     f"Tool Result: {block.content[:100] if block.content else 'None'}..."
                 )
+                # tec: guarda o resultado só se veio da calculadora
+                if block.tool_use_id in _pedidos_a_calculadora and block.content:
+                    for parte in block.content:
+                        if isinstance(parte, dict) and parte.get("type") == "text":
+                            contas_da_calculadora.append(parte["text"])
     elif isinstance(msg, AssistantMessage):
         for block in msg.content:
             if isinstance(block, TextBlock):
-                print(f"Laudo: {block.text}")  # tec: saída como trecho de laudo
+                print(f"Texto do modelo (não conferido): {block.text}")  # tec
             elif isinstance(block, ToolUseBlock):
-                print(f"Conta feita pela ferramenta: {block.name}")  # tec
+                # tec: separa a calculadora das tools do sistema
+                if block.name.startswith("mcp__calc__"):
+                    _pedidos_a_calculadora[block.id] = block.name
+                    print(f"Conta pedida à calculadora: {block.name}")
+                else:
+                    tools_fora_do_escopo.append(block.name)
+                    print(f"Tool fora do escopo (não é conta): {block.name}")
                 # Show tool inputs for calculator
                 if block.input:
                     print(f"  Input: {block.input}")
@@ -170,16 +187,18 @@ async def main():
     # Example prompts to demonstrate calculator usage
     # tec: entrada trocada por um imóvel real do piloto do Chão Público
     # (dados abertos do IPTU do Recife, 2026, consultados em 25/11/2026)
+    nome_imovel = "Fábrica do Pilar, Av. Militar, 84, Bairro do Recife, Recife (PE)"
+    fonte = "dados abertos do IPTU 2026, Prefeitura do Recife, consulta de 25/11/2026"
     imovel = (
-        "Fábrica do Pilar, Av. Militar, 84, Bairro do Recife, Recife (PE). "
-        "IPTU 2026 (dados abertos da Prefeitura do Recife): valor venal "
+        f"{nome_imovel}. IPTU 2026 ({fonte}): valor venal "
         "R$ 5.523.121,95; IPTU cobrado R$ 110.462,44; regime Normal. "
     )
     prompts = [
         imovel + "Qual a alíquota efetiva do IPTU? Use a calculadora.",
-        imovel + "Se a Prefeitura aplicasse o IPTU progressivo do Estatuto da "
-        "Cidade (art. 7: a alíquota dobra a cada ano, com teto de 15%), quanto "
-        "seria cobrado no 5º ano, com o mesmo valor venal? Use a calculadora.",
+        imovel + "Pelo IPTU progressivo do Estatuto da Cidade (art. 7º: a "
+        "alíquota de cada ano não excede o dobro da anterior, com máximo de "
+        "15%), qual o máximo que poderia ser cobrado no 5º ano, com o mesmo "
+        "valor venal? Use a calculadora.",
         imovel + "Escreva 3 linhas de laudo para um movimento de moradia com "
         "esses números, dizendo de onde vem cada um.",
     ]
@@ -188,12 +207,28 @@ async def main():
         print(f"\n{'=' * 50}")
         print(f"Pergunta sobre o imóvel: {prompt}")  # tec
         print(f"{'=' * 50}")
+        contas_da_calculadora.clear()  # tec
+        tools_fora_do_escopo.clear()  # tec
 
         async with ClaudeSDKClient(options=options) as client:
             await client.query(prompt)
 
             async for message in client.receive_response():
                 display_message(message)
+
+        # tec: ficha do laudo montada pelo código, não pelo modelo
+        print("\n--- ficha do laudo (montada pelo código) ---")
+        print(f"Imóvel: {nome_imovel}")
+        print(f"Fonte dos dados: {fonte}")
+        if contas_da_calculadora:
+            print("Contas conferidas pela calculadora:")
+            for conta in contas_da_calculadora:
+                print(f"  - {conta}")
+        else:
+            print("Contas conferidas pela calculadora: nenhuma "
+                  "(os números do texto acima não foram conferidos)")
+        if tools_fora_do_escopo:
+            print(f"Tools fora do escopo tentadas: {', '.join(tools_fora_do_escopo)}")
 
 
 if __name__ == "__main__":
