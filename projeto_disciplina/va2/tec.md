@@ -168,6 +168,5 @@ Não cai na nota 2 (Space): há código e dois commits. Não cai na nota 3 (entr
 
 ### a minha resposta, sem IA, item por item
 
-1. [preencha, sem IA]
-2. [preencha, sem IA]
-3. [preencha, sem IA]
+1. Fiquei bastante confuso com esses pontos do commit, mas acho que agora ta resolvido.
+2. Ele rejeitou o video porque não conseguiu assistir, não por estar inválido.
