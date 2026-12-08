@@ -54,7 +54,7 @@ correções da v2, sobrou 4,6% de erro silencioso (afirmação com fonte que a f
 
 ## 1 · o fluxograma
 
-**o diagrama:** [chao_publico/arquitetura.md](../../chao_publico/arquitetura.md), commit [f545dde](https://github.com/Guimaaaas/ai-workspace/commit/f545dde)
+**o diagrama:** [chao_publico/arquitetura.md](../../chao_publico/arquitetura.md), commit [79758ba](https://github.com/Guimaaaas/ai-workspace/commit/79758ba)
 
 | nº | passo | IA, regra ou pessoa | por que IA, e não uma regra (sem IA) |
 |:--|:--|:--|:--|
