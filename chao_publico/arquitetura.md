@@ -15,7 +15,8 @@ flowchart TD
     R6["6 · registrar cada fato no dossiê<br/>(URL + trecho)"]
     D6[("dossiê da consulta")]
     I7{{"7 · redator escreve o laudo<br/>só com o dossiê"}}
-    I8{{"8 · revisor confere cada número<br/>na fonte e dá o veredito"}}
+    R7b["7b · conferir se cada número do laudo<br/>está no trecho da evidência citada<br/>(planejado)"]
+    I8{{"8 · só se a 7b acusar: revisor confere<br/>cada afirmação na fonte e dá o veredito"}}
     R9["9 · veredito REVISAR? até 2 correções;<br/>se sobrar erro, versão conservadora"]
     I10{{"10 · redator corrige<br/>ou retira o que não confirmou"}}
     R11["11 · salvar no histórico e gerar o PDF"]
@@ -32,7 +33,9 @@ flowchart TD
     R4 --> R6
     I5 --> R6
     R6 --> D6
-    D6 --> I7 --> I8 --> R9
+    D6 --> I7 --> R7b
+    R7b -- "tudo bate" --> R11
+    R7b -- "acusou problema" --> I8 --> R9
     R9 -- "APROVADO" --> R11
     R9 -- "REVISAR" --> I10 --> I8
     R11 --> D11

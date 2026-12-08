@@ -65,7 +65,8 @@ correções da v2, sobrou 4,6% de erro silencioso (afirmação com fonte que a f
 | 5 | ler páginas, PDFs, notícias e leis e achar o trecho que prova cada fato | IA | O mesmo fato pode ser escrito de maneiras distintas, "Prédio abandonado a mais de 5 anos" ou "Lote desativado desde a pandemia", o Texto não é o mesmo, mas o sentido é. |
 | 6 | registrar cada fato no dossiê, com URL e trecho literal | regra | |
 | 7 | o redator escreve o laudo só com o dossiê | IA | A regra pode falhar no momento em que duas fontes discordam ou quando precisam explicar uma ressalva |
-| 8 | o revisor confere cada número contra a fonte e dá o veredito | IA | A regra pode falhar quando o laudo afirma algo que a fonte não sustenta, mesmo que use números veridicos. |
+| 7b | **novo, decidido em 07/12/2026 (ainda não está no código):** conferir se cada número do laudo aparece no trecho da evidência [E#] citada ao lado; se tudo bater, o laudo segue para o passo 11 | regra | |
+| 8 | só se a regra 7b acusar problema: o revisor confere cada afirmação contra a fonte e dá o veredito | IA | A regra pode falhar quando o laudo afirma algo que a fonte não sustenta, mesmo que use números veridicos. |
 | 9 | se o veredito for REVISAR, até 2 correções; se sobrar erro, versão conservadora | regra | |
 | 10 | o redator corrige, ou retira o que não pôde confirmar | IA | As vezes apenas é necessário trocar um dado errado por um número disponivel em outra fonte, não apagar toda frase por uma regra. |
 | 11 | salvar o laudo no histórico e gerar o PDF | regra | |
@@ -118,7 +119,8 @@ correções da v2, sobrou 4,6% de erro silencioso (afirmação com fonte que a f
 | **leitor de páginas** · `ler_pagina` (5) | a URL e um termo para buscar no texto | o texto ou os trechos em volta do termo. Se a página caiu ou bloqueia, usa a cópia do Wayback Machine | no computador do app; recusa endereço de rede interna | zero |
 | **dossiê** · `registrar_evidencia` (6) | afirmação, fonte, URL, trecho literal, tipo e período | uma evidência E1, E2… com a data e a hora da consulta | na memória da sessão; é gravado junto com o laudo | zero |
 | **redator** · Claude Opus 5.5 sem *tools* (7) | o pedido, o dossiê e as notas do pesquisador | o laudo em Markdown, com [E#] em cada fato | na nuvem da Anthropic | incluído na C2 |
-| **revisor** · Claude Opus 5.5 (8) | o pedido, o dossiê e o laudo | a lista de problemas, com gravidade, e a última linha `VEREDITO: APROVADO` ou `REVISAR` | na nuvem; refaz as consultas com as mesmas *tools* do pesquisador (sem registrar evidência) e abre até 6 links | a primeira revisão já está na C2 |
+| **conferência de números** · regra, planejada (7b) | o laudo e o dossiê | a lista de números que não aparecem no trecho citado; vazia = laudo segue sem revisor | no computador do app | zero. **Ainda não implementada** |
+| **revisor** · Claude Opus 5.5 (8), só quando a 7b acusa problema | o pedido, o dossiê e o laudo | a lista de problemas, com gravidade, e a última linha `VEREDITO: APROVADO` ou `REVISAR` | na nuvem; refaz as consultas com as mesmas *tools* do pesquisador (sem registrar evidência) e abre até 6 links | hoje a primeira revisão roda sempre e está na C2, mesmo quando o resultado não é usado. Com a 7b, os laudos que passam na regra deixam de pagar a revisão. Quanto isso economiza ainda não foi medido |
 | **laço de correção** · `_redigir_e_revisar` (9, 10) | o veredito | até 2 correções do redator, cada uma revisada de novo; se sobrar erro, a versão conservadora | regra em Python, no app; cada correção é o modelo na nuvem | **US$ 0 a 1,08 por laudo (média ≈ 0,85) e mais 3 a 6 min** (D2 − C2). Em 1 dos 6 imóveis o laudo foi aprovado de primeira e não houve correção |
 | **leitor de documentos** · Claude Opus 5.5 (14) | os documentos enviados, o laudo e o dossiê atuais | evidências do tipo `documento_enviado`; depois o laudo volta ao redator | no app, o PDF com texto é extraído (`pypdf`). PDF escaneado e foto vão inteiros para o modelo, e isso só funciona no modo chave de API | não medido no piloto, e a reescrita depois custa o mesmo que redator e revisão |
 | **pedidos de LAI** · Claude Opus 5.5 (15) | o laudo e o dossiê | até 6 pedidos, um por órgão, com o canal e o texto pronto | na nuvem, com `ler_pagina` e até 6 buscas na web | não medido no piloto |
@@ -192,8 +194,7 @@ flowchart LR
 
 ## 4 · o que mudou na ideia, sem IA
 
-[preencha: em até 4 linhas, que passo virou regra, que peça mudou de lugar, que dado você deixou de guardar,
-e o que isso muda na ideia]
+Após refletir um pouco com a IA, vimos que nos casos de teste o revisor aumentou consideravelmente o tempo e custo do laudo, mesmo não tendo um ganho mensurável. Apesar disso eu ainda acho muito importante ter o revisor no circuito, por isso decidimos criar uma regra que valida os números antes e só ativa o Revisor se a regra reclamar, assim temos um ganho no custo e tempo, porém ainda temos a segurança do Revisor.
 
 ## 5 · auditoria cega
 
