@@ -195,6 +195,8 @@ flowchart LR
 ## 4 · o que mudou na ideia, sem IA
 
 Após refletir um pouco com a IA, vimos que nos casos de teste o revisor aumentou consideravelmente o tempo e custo do laudo, mesmo não tendo um ganho mensurável. Apesar disso eu ainda acho muito importante ter o revisor no circuito, por isso decidimos criar uma regra que valida os números antes e só ativa o Revisor se a regra reclamar, assim temos um ganho no custo e tempo, porém ainda temos a segurança do Revisor.
+Nenhuma peça Mudou de lugar.
+Nenhum dado deixou de guardar.
 
 ## 5 · auditoria cega
 

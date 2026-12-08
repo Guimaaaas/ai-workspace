@@ -139,7 +139,7 @@ Contas conferidas pela calculadora: nenhuma (os números do texto acima não for
 
 CERTO: Calculou corretamente os valores e corrigiu um ponto da pergunta "a Lei não manda dobrar, só impõe o dobro como limite"
 ERRADO: O laudo saiu sem link e sem data, e a IA tentou mexer na pasta do projeto
-tempo/máquina: 44 s, US$ 0,36, sem GPU
+tempo/máquina: 32 s e US$ 0,42, sem GPU
 o que isso muda na ideia: Ele provou alguns pontos que tinham sido implementados no Chão Público, a IA saiu do escopo e tentou vasculhar os dados do projeto, gerou um laudo sem link e sem data, e fez o calculo "de cabeça", sem usar a ferramenta da calculadora. No chão público esses problemas já foram tratados, conta é feita por código, todo dado tem que ter fonte e link e ele é focado na demanda.
 
 ## 6 · auditoria cega
