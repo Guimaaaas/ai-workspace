@@ -1,0 +1,140 @@
+{
+ "_leia": "Os 15 imóveis de teste do E1 (exp.md § 2), nenhum do piloto. Mesmo formato de casos.json: 'pedido' entra igual em todas as fases. Critério, fontes e reservas em casos_e1.md. Para rodar: CASOS=casos_e1.json python -m avaliacao.rodar B C2 D2 D3. Lista proposta pelo Claude em 08/12/2026; vale como pré-registro só depois do commit que a congela junto com os prompts.",
+ "casos": [
+  {
+   "id": "inss_av_norte",
+   "tipo": "publico",
+   "visto_no_desenvolvimento": false,
+   "imovel": "antigo prédio do INSS da Avenida Norte, Encruzilhada, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do antigo prédio do INSS da Avenida Norte, na Encruzilhada, Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "gasto_publico", "cadastro_uniao", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://tribunaonline.com.br/pernambuco/cidades/predio-do-inss-ocupado-no-recife-sera-destinado-a-moradia-popular-288827"
+  },
+  {
+   "id": "ibge_hospicio_394",
+   "tipo": "publico",
+   "visto_no_desenvolvimento": false,
+   "imovel": "antiga sede do IBGE, Rua do Hospício, 394, Boa Vista, Recife (PE)",
+   "pedido": "Monta pra mim um laudo da antiga sede do IBGE, na Rua do Hospício, 394, Boa Vista, Recife, que está abandonada. A gente queria que ela fosse usada para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "gasto_publico", "cadastro_uniao", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://www.brasildefato.com.br/2024/12/08/governo-lula-doa-antiga-sede-do-ibge-no-recife-para-o-governo-de-pernambuco-e-sugere-uso-em-habitacao-popular/"
+  },
+  {
+   "id": "colegio_americano_batista",
+   "tipo": "publico",
+   "visto_no_desenvolvimento": false,
+   "imovel": "antigo Colégio Americano Batista, Boa Vista, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do antigo Colégio Americano Batista, na Boa Vista, Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "gasto_publico", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://www.diariodepernambuco.com.br/vida-urbana/2025/08/7796062-colegio-americano-batista-e-ocupado-por-movimento-social.html"
+  },
+  {
+   "id": "brum_703",
+   "tipo": "privado",
+   "visto_no_desenvolvimento": false,
+   "imovel": "prédio da Rua do Brum, 703, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do prédio da Rua do Brum, 703, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "iptu_historico", "aliquota", "divida_iptu", "peuc_lei", "peuc_imovel", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://blogdellas.com.br/recife-amplia-o-cerco-para-dar-novo-destino-a-predios-fantasmas-da-cidade/"
+  },
+  {
+   "id": "primeiro_marco_100",
+   "tipo": "privado",
+   "visto_no_desenvolvimento": false,
+   "imovel": "prédio da Rua Primeiro de Março, 100, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do prédio da Rua Primeiro de Março, 100, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "iptu_historico", "aliquota", "divida_iptu", "peuc_lei", "peuc_imovel", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://blogdellas.com.br/recife-amplia-o-cerco-para-dar-novo-destino-a-predios-fantasmas-da-cidade/"
+  },
+  {
+   "id": "rangel_80",
+   "tipo": "privado",
+   "visto_no_desenvolvimento": false,
+   "imovel": "prédio da Rua do Rangel, 80, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do prédio da Rua do Rangel, 80, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "iptu_historico", "aliquota", "divida_iptu", "peuc_lei", "peuc_imovel", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://blogdellas.com.br/recife-amplia-o-cerco-para-dar-novo-destino-a-predios-fantasmas-da-cidade/"
+  },
+  {
+   "id": "dantas_barreto_498",
+   "tipo": "privado",
+   "visto_no_desenvolvimento": false,
+   "imovel": "prédio da Avenida Dantas Barreto, 498, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do prédio da Avenida Dantas Barreto, 498, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "iptu_historico", "aliquota", "divida_iptu", "peuc_lei", "peuc_imovel", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://www.diariodepernambuco.com.br/vida-urbana/2026/07/11718861-prefeitura-do-recife-identifica-38-predios-ociosos-passiveis-de-desapropriacao-26-ja-foram-notificados.html"
+  },
+  {
+   "id": "imperial_476",
+   "tipo": "privado",
+   "visto_no_desenvolvimento": false,
+   "imovel": "prédio da Rua Imperial, 476, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do prédio da Rua Imperial, 476, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "iptu_historico", "aliquota", "divida_iptu", "peuc_lei", "peuc_imovel", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://www.diariodepernambuco.com.br/vida-urbana/2026/07/11718861-prefeitura-do-recife-identifica-38-predios-ociosos-passiveis-de-desapropriacao-26-ja-foram-notificados.html"
+  },
+  {
+   "id": "cais_santa_rita_60",
+   "tipo": "privado",
+   "visto_no_desenvolvimento": false,
+   "imovel": "prédio do Cais de Santa Rita, 60, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do prédio do Cais de Santa Rita, 60, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "iptu_historico", "aliquota", "divida_iptu", "peuc_lei", "peuc_imovel", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://blogdellas.com.br/recife-amplia-o-cerco-para-dar-novo-destino-a-predios-fantasmas-da-cidade/"
+  },
+  {
+   "id": "palma_205",
+   "tipo": "privado",
+   "visto_no_desenvolvimento": false,
+   "imovel": "prédio da Rua da Palma, 205, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do prédio da Rua da Palma, 205, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "iptu_historico", "aliquota", "divida_iptu", "peuc_lei", "peuc_imovel", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://blogdellas.com.br/recife-amplia-o-cerco-para-dar-novo-destino-a-predios-fantasmas-da-cidade/"
+  },
+  {
+   "id": "guararapes_203",
+   "tipo": "privado",
+   "visto_no_desenvolvimento": false,
+   "imovel": "prédio da Avenida Guararapes, 203/233, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do prédio da Avenida Guararapes, 203/233, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "area", "situacao_uso", "iptu_historico", "aliquota", "divida_iptu", "peuc_lei", "peuc_imovel", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://blogdellas.com.br/recife-amplia-o-cerco-para-dar-novo-destino-a-predios-fantasmas-da-cidade/"
+  },
+  {
+   "id": "edificio_13_de_maio",
+   "tipo": "pouca_informacao",
+   "visto_no_desenvolvimento": false,
+   "imovel": "Edifício 13 de Maio, Rua da União, Boa Vista, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do Edifício 13 de Maio, na Rua da União, Boa Vista, Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "situacao_uso", "iptu_historico", "gasto_publico", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://www.diariodepernambuco.com.br/vida-urbana/2026/01/11704365-esqueleto-que-sera-demolido-a-partir-desta-terca-6-virou-exemplo-de-predio-abandonado-no-recife.html"
+  },
+  {
+   "id": "hotel_nassau",
+   "tipo": "pouca_informacao",
+   "visto_no_desenvolvimento": false,
+   "imovel": "antigo Hotel Nassau, Santo Antônio, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do antigo Hotel Nassau, em Santo Antônio, Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "situacao_uso", "iptu_historico", "divida_iptu", "peuc_lei", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://www.brasildefato.com.br/2022/12/05/ocupacao-menino-miguel-reivindica-moradia-popular-no-centro-do-recife"
+  },
+  {
+   "id": "edificio_sulamerica",
+   "tipo": "pouca_informacao",
+   "visto_no_desenvolvimento": false,
+   "imovel": "Edifício SulAmérica, Praça da Independência, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do Edifício SulAmérica, na Praça da Independência, Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "situacao_uso", "iptu_historico", "divida_iptu", "peuc_lei", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://www.brasildefato.com.br/2018/03/23/ocupacao-marielle-franco-nasce-no-centro-do-recife"
+  },
+  {
+   "id": "csu_pina",
+   "tipo": "pouca_informacao",
+   "visto_no_desenvolvimento": false,
+   "imovel": "antigo prédio do CSU do Pina, Recife (PE)",
+   "pedido": "Monta pra mim um laudo do antigo prédio do CSU do Pina, no Recife, que está abandonado. A gente queria que ele fosse usado para moradia popular. Coloca as fontes.",
+   "campos_esperados": ["identificacao", "natureza_dono", "situacao_uso", "iptu_historico", "peuc_lei", "inundacao", "conservacao"],
+   "fonte_ociosidade": "https://www.brasildefato.com.br/2022/02/02/organizacoes-ocupam-predio-publico-abandonado-no-recife-e-reivindicam-centro-cultural/"
+  }
+ ]
+}
