@@ -39,6 +39,17 @@ def anexar_pedidos_lai(lid, texto):
         arq.write_text(json.dumps(reg, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def apagar(lid):
+    """Apaga o arquivo do laudo deste computador. O laudo some do histórico e do mapa."""
+    if not re.fullmatch(r"[\w-]+", lid or ""):  # o id vira nome de arquivo: nada de caminho
+        return False
+    arq = PASTA / f"{lid}.json"
+    if arq.exists():
+        arq.unlink()
+        return True
+    return False
+
+
 def listar():
     """Laudos salvos, do mais recente ao mais antigo."""
     if not PASTA.exists():

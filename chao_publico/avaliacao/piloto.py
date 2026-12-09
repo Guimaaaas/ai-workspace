@@ -52,6 +52,7 @@ def fmt(m, lo, hi, pct):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # o terminal do Windows (cp1252) não imprime o "−" da tabela
     df = metricas.tabela()
     df["erro_silencioso"] = [erro_silencioso(f, c) for f, c in zip(df.fase, df.caso)]
     rng = np.random.default_rng(SEMENTE)

@@ -5,6 +5,7 @@ streamlit run app.py
 
 import json
 import logging
+import re
 from datetime import datetime
 
 import anthropic
@@ -28,6 +29,19 @@ ETAPAS = {
     "lai": "📨 Escrevendo os pedidos de acesso à informação",
     "leitor": "📎 Lendo os documentos enviados",
 }
+
+AVISO_ENVIO = ("O pedido e os documentos enviados vão para a Anthropic (EUA), que roda o modelo. Não escreva nome "
+               "nem dados de pessoas. O app mascara CPF no texto antes de enviar, mas não reconhece nomes, e foto ou "
+               "PDF escaneado vai inteiro.")
+
+# CPF formatado (123.456.789-01) ou 11 dígitos logo depois da palavra CPF. Número solto de 11 dígitos sem a
+# palavra não é mascarado, para não apagar inscrição, processo ou outro número público do laudo.
+_CPF = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|(\bCPF[\s:nº°.]{0,6})\d{11}\b", flags=re.I)
+
+
+def mascarar_cpf(texto):
+    """Troca CPF por ***.***.***-** antes de o texto sair deste computador."""
+    return _CPF.sub(lambda m: (m.group(1) or "") + "***.***.***-**", texto)
 ROTULOS_FERRAMENTA = {
     "web_search": "busca na web", "web_fetch": "lendo página", "ler_pagina": "lendo página (leitura própria)",
     "geocodificar_endereco": "geocodificando", "suscetibilidade_inundacao": "cartas de inundação (SGB)",
@@ -233,7 +247,7 @@ def preparar_documentos(arquivos):
         dados, nome = arq.getvalue(), arq.name
         tipo = nome.lower().rsplit(".", 1)[-1]
         if tipo in ("txt", "md"):
-            docs.append({"nome": nome, "texto": dados.decode("utf-8", errors="replace")})
+            docs.append({"nome": nome, "texto": mascarar_cpf(dados.decode("utf-8", errors="replace"))})
             continue
         if tipo == "pdf":
             try:
@@ -241,7 +255,7 @@ def preparar_documentos(arquivos):
             except Exception:
                 texto = ""
             if len(texto.strip()) >= 200:  # PDF digital: o texto basta
-                docs.append({"nome": nome, "texto": texto[:60000]})
+                docs.append({"nome": nome, "texto": mascarar_cpf(texto[:60000])})
                 continue
             bloco = {"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
                                                     "data": base64.standard_b64encode(dados).decode()}}
@@ -264,6 +278,7 @@ def secao_anexar(res, chave_widget):
     with st.expander("📎 Anexar documentos para atualizar o laudo (matrícula, resposta de LAI, certidão…)"):
         st.caption("O leitor extrai os fatos do documento para o dossiê, e o laudo é reescrito e revisado. "
                    "Nome e CPF de pessoas físicas não entram no laudo.")
+        st.warning(AVISO_ENVIO, icon="⚠️")
         arquivos = st.file_uploader("Documentos", type=["pdf", "txt", "md", "png", "jpg", "jpeg", "webp"],
                                     accept_multiple_files=True, key=f"up_{chave_widget}",
                                     label_visibility="collapsed")
@@ -469,8 +484,8 @@ if tela == "laudados":
     pontos = pd.DataFrame([{"lat": r["lat"], "lon": r["lon"]} for r in laudados if r.get("lat") and r.get("lon")])
     if not pontos.empty:
         st.map(pontos, latitude="lat", longitude="lon", size=40, zoom=12)
-    st.caption(f"{len(laudados)} laudos · {len(pontos)} no mapa. Ficam salvos neste computador "
-               "(`chao_publico/dados/laudos/`).")
+    st.caption(f"{len(laudados)} laudos · {len(pontos)} no mapa. Ficam salvos só neste computador "
+               "(`chao_publico/dados/laudos/`), com o pedido como foi escrito, até você apagar.")
     for r in laudados:
         with st.expander(f"**{r['titulo']}** · {r['data']}" + (" · 📨 com pedidos de LAI" if r.get("pedidos_lai") else "")):
             st.markdown(r["documento"])
@@ -479,6 +494,11 @@ if tela == "laudados":
                 st.divider()
                 st.markdown(r["pedidos_lai"])
                 botoes_download(r["pedidos_lai"], "pedidos-lai-chao-publico", f"hl_{r['id']}", "pedidos")
+            if st.button("🗑️ Apagar este laudo deste computador", key=f"apagar_{r['id']}"):
+                historico.apagar(r["id"])
+                if ss.id_laudo == r["id"]:  # sem isso, o próximo ajuste regravaria o laudo apagado
+                    ss.id_laudo = None
+                st.rerun()
             if st.button("Abrir na consulta (para ajustar ou gerar pedidos de LAI)", key=f"abrir_{r['id']}"):
                 res = {"documento": r["documento"], "dossie": r.get("dossie") or [], "status": r.get("status"),
                        "pedidos_lai": r.get("pedidos_lai"), "id_historico": r["id"]}
@@ -518,6 +538,10 @@ for i, m in enumerate(ss.conversa):
 
 pedido = st.chat_input("Descreva o imóvel (endereço, nome do prédio, dono…) ou peça um ajuste no laudo",
                        disabled=not pronto)
+if not ss.conversa:
+    st.caption("⚠️ " + AVISO_ENVIO)
+if pedido:
+    pedido = mascarar_cpf(pedido)
 if not pronto and not ss.conversa:
     st.info("Cole sua chave da API da Anthropic na barra lateral para começar. Não tem uma? O passo a passo "
             "está em **Como começar**, no topo da barra lateral.")
