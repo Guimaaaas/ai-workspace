@@ -3,9 +3,17 @@
 import os
 import re
 from datetime import datetime
+from pathlib import Path
 
 import markdown
-from fpdf import FPDF
+from fpdf import FPDF, FontFace, TextStyle
+
+# identidade visual (marca/gerar_marca.py): azul da marca, logo e Montserrat SemiBold nos títulos
+AZUL = "#1D5266"
+AZUL_RGB = (0x1D, 0x52, 0x66)
+_PASTA = Path(__file__).parent
+LOGO = _PASTA / "marca" / "png" / "logo-horizontal.png"
+FONTE_TITULO = _PASTA / "static" / "fontes" / "Montserrat-SemiBold.ttf"
 
 # fontes TrueType com acentos e símbolos (≈, ÷, −). A primeira que existir é usada.
 _FONTES = [
@@ -23,21 +31,43 @@ _SIMBOLOS = [r"C:\Windows\Fonts\seguisym.ttf", "/usr/share/fonts/truetype/dejavu
 
 class _PDF(FPDF):
     rodape = ""
+    corpo = "helvetica"  # família do texto; a do cabeçalho é a dos títulos
+    titulo = "helvetica"
 
     def header(self):
-        if self.page_no() > 1:
-            self.set_font(self.font_family, "I", 8)
-            self.set_text_color(110)
+        familia, estilo, tamanho = self.font_family, self.font_style, self.font_size_pt
+        if self.page_no() == 1 and LOGO.exists():
+            self.image(str(LOGO), x=self.l_margin, y=9, h=12)  # 2000 × 787 px: cerca de 30 × 12 mm
+            self.set_y(24)
+        else:
+            self.set_font(self.titulo, "", 8)
+            self.set_text_color(*AZUL_RGB)
             self.cell(0, 6, "Chão Público · laudo de imóvel ocioso", align="L")
-            self.ln(8)
-            self.set_text_color(0)
+            self.set_y(self.get_y() + 6.5)
+        self.set_draw_color(*AZUL_RGB)
+        self.set_line_width(0.4)
+        self.line(self.l_margin, self.get_y(), self.w - self.r_margin, self.get_y())
+        self.set_y(self.get_y() + 3)
+        self.set_draw_color(0)
+        self.set_line_width(0.2)
+        self.set_text_color(0)
+        self.set_font(familia, estilo, tamanho)
 
     def footer(self):
         self.set_y(-12)
-        self.set_font(self.font_family, "I", 8)
-        self.set_text_color(110)
+        self.set_font(self.corpo, "I", 8)
+        self.set_text_color(*AZUL_RGB)
         self.cell(0, 6, f"{self.rodape}   ·   página {self.page_no()}/{{nb}}", align="C")
         self.set_text_color(0)
+
+
+def _estilos(titulo):
+    """Títulos em Montserrat azul (no lugar do vermelho-escuro padrão do fpdf2) e links no azul da marca."""
+    def t(tamanho, antes, depois):
+        return TextStyle(font_family=titulo, font_style="" if titulo == "Marca" else "B", font_size_pt=tamanho,
+                         color=AZUL, t_margin=antes, b_margin=depois)
+    return {"h1": t(16, 2, 2), "h2": t(12.5, 6, 1.5), "h3": t(11, 4.5, 1), "h4": t(10, 3.5, 0.8),
+            "a": FontFace(color=AZUL, emphasis="UNDERLINE")}
 
 
 def _limpa(md):
@@ -93,9 +123,13 @@ def laudo_pdf(texto_md, titulo_rodape=None):
     else:  # sem TTF: fonte padrão (só Latin-1)
         familia = "helvetica"
         html = html.encode("latin-1", "replace").decode("latin-1")
+    titulo = familia
+    if fonte and FONTE_TITULO.exists():
+        pdf.add_font("Marca", "", str(FONTE_TITULO))
+        titulo = "Marca"
+    pdf.corpo, pdf.titulo = familia, titulo
     pdf.set_font(familia, size=9.5)
     pdf.rodape = titulo_rodape or f"gerado em {datetime.now():%d/%m/%Y %H:%M}"
     pdf.add_page()
-    pdf.write_html(html, font_family=familia, table_line_separators=True,
-                   tag_styles=None)
+    pdf.write_html(html, font_family=familia, table_line_separators=True, tag_styles=_estilos(titulo))
     return bytes(pdf.output())

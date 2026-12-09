@@ -113,7 +113,7 @@ def rodar_caso(fase, caso, client, modelo):
         ctx = comum.contexto()
         # C e C2: uma revisão, sem correção. Sem a regra 7b: a C2 precisa da revisão para a D2 partir dela
         res = agentes.executar_consulta(client, modelo, caso["pedido"], ctx, etapa, comum.log,
-                                        corrigir=(fase == "D"), regra_7b=False)
+                                        corrigir=(fase == "D"), regra_7b=False, triar=False)
         dossie = ctx.dossie
     meta = {"fase": fase, "caso": caso["id"], "modelo": modelo, "data": datetime.now().strftime("%Y-%m-%d %H:%M"),
             "modo": "assinatura" if comum.eh_assinatura(client) else "api",

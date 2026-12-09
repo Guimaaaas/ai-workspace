@@ -7,6 +7,7 @@ import json
 import logging
 import re
 from datetime import datetime
+from pathlib import Path
 
 import anthropic
 import pandas as pd
@@ -19,9 +20,13 @@ import fontes
 import historico
 
 logging.getLogger("fontTools").setLevel(logging.ERROR)  # avisos de fonte do PDF, sem efeito no resultado
-st.set_page_config(page_title="Chão Público", page_icon="🏚️", layout="wide")
+MARCA = Path(__file__).parent / "marca" / "png"  # identidade visual: marca/gerar_marca.py e .streamlit/config.toml
+st.set_page_config(page_title="Chão Público", page_icon=str(MARCA / "icone.png"), layout="wide")
+# o tema não tem cor de título: os títulos ficam no azul da marca por CSS
+st.html("<style>[data-testid='stMain'] :is(h1, h2, h3, h4) { color: #1D5266 !important; }</style>")
 
 ETAPAS = {
+    "triagem": "🚦 Triagem: o imóvel parece mesmo ocioso?",
     "pesquisador": "🔎 Pesquisador: consultando bases públicas",
     "redator": "✍️ Redator: escrevendo o laudo",
     "regra_7b": "🔢 Conferindo cada número do laudo no trecho da fonte citada (regra, sem IA)",
@@ -30,6 +35,8 @@ ETAPAS = {
     "conservador": "✍️ Redator: retirando o que não pôde ser confirmado",
     "lai": "📨 Escrevendo os pedidos de acesso à informação",
     "leitor": "📎 Lendo os documentos enviados",
+    "acompanhamento": "🔄 Procurando novidades desde o laudo",
+    "conversa": "💬 Respondendo com base no laudo e no dossiê",
 }
 
 AVISO_ENVIO = ("O pedido e os documentos enviados vão para a Anthropic (EUA), que roda o modelo. Não escreva nome "
@@ -65,6 +72,8 @@ ss.setdefault("custo_total", 0.0)
 ss.setdefault("chave_ok", None)
 ss.setdefault("id_laudo", None)      # laudo desta consulta no histórico (ajustes atualizam o mesmo)
 ss.setdefault("coordenadas", None)
+ss.setdefault("tela", "inicio")
+ss.setdefault("modo_conversa", False)  # perguntas sobre o laudo, sem mudar o laudo
 ENV = fontes.ler_env()  # chaves locais de quem roda o app (chao_publico/.env, fora do Git)
 DEV = ENV.get("MODO_DESENVOLVEDOR") == "1"  # mostra revisões e notas internas; a população não vê
 
@@ -83,13 +92,31 @@ def campo_chave(rotulo, nome_env, ajuda):
 
 # ---------------------------------------------------------------- barra lateral
 with st.sidebar:
-    st.header("🏚️ Chão Público")
+    st.image(str(MARCA / "logo-horizontal.png"), width=190)
     st.caption("Imóvel ocioso vira prova: quanto o abandono custa, se a lei está sendo aplicada e se o imóvel "
                "pode cumprir função social.")
     laudados = historico.listar()
-    tela = st.radio("Tela", ["inicio", "consulta", "laudados"], horizontal=True, label_visibility="collapsed",
-                    format_func={"inicio": "Como começar", "consulta": "Consulta",
-                                 "laudados": f"Laudados ({len(laudados)})"}.get)
+    # menu de telas: botões em pílula, com ícone; a tela aberta fica destacada
+    with st.container(key="nav", gap="small"):
+        for nome, rotulo, icone in (("inicio", "Como começar", ":material/home:"),
+                                    ("consulta", "Consulta", ":material/search:"),
+                                    ("laudados", f"Laudados ({len(laudados)})", ":material/map:")):
+            if st.button(rotulo, icon=icone, key=f"nav_{nome}", type="tertiary", width="stretch"):
+                ss.tela = nome
+                st.rerun()
+    tela = ss.tela
+    st.html(f"""<style>
+      .st-key-nav button {{ justify-content: flex-start; border-radius: 999px; padding: 0.5rem 1rem;
+                            color: #1B2A31; }}
+      .st-key-nav button > div {{ justify-content: flex-start; }}
+      .st-key-nav {{ gap: 0.2rem; }}
+      .st-key-nav button p {{ font-size: 1.05rem; }}
+      .st-key-nav button [data-testid="stIconMaterial"] {{ font-size: 1.4rem; margin-right: 0.35rem; }}
+      .st-key-nav button:hover {{ background: #E2EAEE; color: #1D5266; }}
+      .st-key-nav_{tela} button {{ background: #DCE6EB; color: #1D5266; }}
+      .st-key-nav_{tela} button p {{ font-weight: 700; }}
+    </style>""")
+    st.divider()
 
     # o modo assinatura só existe com MODO_ASSINATURA=1 no .env local: um app publicado nunca o mostra
     usar_assinatura = ENV.get("MODO_ASSINATURA") == "1" and st.radio(
@@ -136,7 +163,7 @@ with st.sidebar:
     if st.button("🧹 Nova consulta (limpa tudo)", width="stretch"):
         for k in ("conversa", "dossie", "documento", "id_laudo", "coordenadas"):
             ss.pop(k)
-        ss.custo_total = 0.0
+        ss.custo_total, ss.modo_conversa = 0.0, False
         st.rerun()
     st.caption("Protótipo acadêmico. O documento gerado é ponto de partida: confira cada fonte antes de protocolar.")
 
@@ -199,6 +226,10 @@ def painel_de_etapas():
             n = len(dados["problemas"])
             box.write("**Todos os números batem com as fontes citadas.** O laudo sai sem passar pelo revisor."
                       if not n else f"**{n} número(s) sem confirmação no trecho citado.** O revisor vai conferir o laudo.")
+        elif tipo == "triagem":
+            box.write({"BARRAR": "**O imóvel não parece ocioso.** A pesquisa não vai começar.",
+                       "AVISAR": "**Boa notícia: o imóvel já parece ter um destino social.** A pesquisa espera você "
+                                 "decidir."}.get(dados["decisao"], "**Segue para a pesquisa.**"))
 
     return atual, ao_etapa, ao_evento
 
@@ -245,17 +276,27 @@ def secao_pedidos_lai(res, chave_widget):
             st.rerun()
 
 
+MIN_CARACTERES_DOC = 80  # sem contar espaços; abaixo disso o arquivo não tem fato a extrair
+
+
 def preparar_documentos(arquivos):
     """Converte os arquivos enviados no formato do leitor. Devolve (documentos, problemas)."""
     import base64
     import io
     from pypdf import PdfReader
     docs, problemas = [], []
+    curto = ("**{}**: tem só {} caracteres de texto, pouco demais para ser uma resposta de LAI, matrícula ou "
+             "certidão. O arquivo não foi enviado ao leitor.")
     for arq in arquivos:
         dados, nome = arq.getvalue(), arq.name
         tipo = nome.lower().rsplit(".", 1)[-1]
         if tipo in ("txt", "md"):
-            docs.append({"nome": nome, "texto": mascarar_cpf(dados.decode("utf-8", errors="replace"))})
+            texto = dados.decode("utf-8", errors="replace")
+            n = len("".join(texto.split()))
+            if n < MIN_CARACTERES_DOC:  # um "teste" não deve custar uma rodada de leitor, redator e revisor
+                problemas.append(curto.format(nome, n))
+            else:
+                docs.append({"nome": nome, "texto": mascarar_cpf(texto)})
             continue
         if tipo == "pdf":
             try:
@@ -284,8 +325,9 @@ def secao_anexar(res, chave_widget):
     if not pronto:
         return
     with st.expander("📎 Anexar documentos para atualizar o laudo (matrícula, resposta de LAI, certidão…)"):
-        st.caption("O leitor extrai os fatos do documento para o dossiê, e o laudo é reescrito e revisado. "
-                   "Nome e CPF de pessoas físicas não entram no laudo.")
+        st.caption("O leitor extrai os fatos do documento para o dossiê. Se houver fato novo, o laudo é reescrito "
+                   "e conferido; se não houver, o laudo fica como está. Nome e CPF de pessoas físicas não entram "
+                   "no laudo.")
         st.warning(AVISO_ENVIO, icon="⚠️")
         arquivos = st.file_uploader("Documentos", type=["pdf", "txt", "md", "png", "jpg", "jpeg", "webp"],
                                     accept_multiple_files=True, key=f"up_{chave_widget}",
@@ -303,7 +345,15 @@ def secao_anexar(res, chave_widget):
             novo = com_tratamento(lambda: agentes.atualizar_com_documentos(
                 novo_cliente(), modelo, docs, ctx, ao_etapa, ao_evento, res["documento"], pedido_original,
                 corrigir=corrigir, esforco=esforco), atual)
-            if novo:
+            if novo and novo.get("status") == "sem_novidade":  # o laudo fica como está: nada a salvar
+                atual["status"].update(state="complete", expanded=False)
+                ss.custo_total += novo["custo_usd"]
+                ss.conversa.append({"papel": "user", "texto": "📎 Documentos anexados: "
+                                    + ", ".join(d["nome"] for d in docs)})
+                ss.conversa.append({"papel": "assistant", "texto": "ℹ️ **Nenhum fato novo nos documentos: o laudo "
+                                    "não mudou.**\n\n" + (novo.get("resumo_pesquisa") or "").strip()})
+                st.rerun()
+            elif novo:
                 novo["dossie"] = list(ss.dossie)
                 ss.id_laudo = historico.salvar(novo, pedido_original, ss.coordenadas, modelo, id_existente=ss.id_laudo)
                 novo["id_historico"] = ss.id_laudo
@@ -315,8 +365,34 @@ def secao_anexar(res, chave_widget):
                 st.rerun()
 
 
+def mostrar_barrado(res, chave_widget, ultimo):
+    """A triagem parou antes da pesquisa: só a justificativa, e a opção de seguir mesmo assim.
+
+    status "barrado": o imóvel está claramente em uso. status "destinado": já tem destino social (boa notícia)."""
+    if res.get("status") == "destinado":
+        st.success("**Boa notícia: este imóvel já parece ter um destino social.** A triagem achou as fontes abaixo, "
+                   "e a pesquisa completa (de 7 a 18 minutos) ainda não começou.", icon="🎉")
+        dica = ("O laudo ainda pode ajudar a acompanhar e cobrar o que foi prometido: prazo da obra, número de "
+                "famílias, se a obra parou.")
+        botao = "Continuar mesmo assim"
+    else:
+        st.warning("**Laudo não gerado.** A triagem achou que este imóvel não está ocioso, então a pesquisa (de 7 a "
+                   "18 minutos) nem começou.", icon="🚦")
+        dica = ("Se você sabe de algo que a busca não mostrou (o prédio fechou, está vazio por dentro, a obra "
+                "parou), gere o laudo mesmo assim.")
+        botao = "Gerar o laudo mesmo assim"
+    st.markdown(res["documento"])
+    if ultimo and res.get("pedido"):
+        st.caption(dica)
+        if st.button(botao, key=f"forcar_{chave_widget}", type="primary"):
+            ss.forcar_pedido = res["pedido"]
+            st.rerun()
+
+
 def mostrar_resultado(res, chave_widget, ultimo=False):
     status = res.get("status", "aprovado" if res.get("veredito") == "APROVADO" else "pendente")
+    if status in ("barrado", "destinado"):
+        return mostrar_barrado(res, chave_widget, ultimo)
     if DEV and res.get("revisoes") is not None:  # quem desenvolve vê o veredito cru e todas as revisões
         rotulo = {"aprovado": "aprovado", "conservador": "pendente → versão conservadora", "pendente": "pendente",
                   "aprovado_regra": "aprovado pela regra 7b, sem revisor"}
@@ -333,6 +409,10 @@ def mostrar_resultado(res, chave_widget, ultimo=False):
         st.caption("⚠️ Revisão incompleta: confira as fontes antes de usar o laudo.")
     st.markdown(res["documento"])
     botoes_download(res["documento"], "laudo-chao-publico", chave_widget)
+    if ultimo and pronto and not ss.modo_conversa:
+        if st.button("💬 Tirar dúvidas sobre este laudo", key=f"conversa_{chave_widget}", width="stretch"):
+            ss.modo_conversa = True
+            st.rerun()
     secao_pedidos_lai(res, chave_widget)
     if ultimo:  # só o laudo mais recente recebe documentos
         secao_anexar(res, chave_widget)
@@ -496,13 +576,71 @@ if tela == "laudados":
     if not laudados:
         st.info("Nenhum laudo salvo ainda. Cada consulta concluída aparece aqui e no mapa.")
         st.stop()
-    pontos = pd.DataFrame([{"lat": r["lat"], "lon": r["lon"]} for r in laudados if r.get("lat") and r.get("lon")])
+    def ultima_verificacao(r):
+        return (r.get("acompanhamentos") or [None])[0]
+
+    def tem_novidade(r):
+        return bool((ultima_verificacao(r) or {}).get("novidade"))
+
+    def abrir_na_consulta(r, conversar=False):
+        """Carrega o laudo salvo na tela Consulta; com `conversar`, já no modo conversa."""
+        res = {"documento": r["documento"], "dossie": r.get("dossie") or [], "status": r.get("status"),
+               "pedidos_lai": r.get("pedidos_lai"), "id_historico": r["id"]}
+        ss.conversa = [{"papel": "user", "texto": r.get("pedido") or r["titulo"]},
+                       {"papel": "assistant", "texto": r["documento"], "resultado": res}]
+        ss.dossie, ss.documento, ss.id_laudo = list(res["dossie"]), r["documento"], r["id"]
+        ss.coordenadas = (r["lat"], r["lon"]) if r.get("lat") else None
+        ss.modo_conversa = conversar
+        ss.tela = "consulta"
+        st.rerun()
+
+    def verificar_novidades(regs):
+        """Roda o agente de acompanhamento em cada laudo e guarda o resultado no histórico."""
+        for r in regs:
+            atual, ao_etapa, ao_evento = painel_de_etapas()
+            ao_etapa("acompanhamento")
+            atual["status"].update(label=f"{ETAPAS['acompanhamento']}: {r['titulo']}")
+            reg = com_tratamento(lambda: agentes.acompanhar(novo_cliente(), r["titulo"], r.get("pedido"), r["data"],
+                                                            r["documento"], ao_evento), atual)
+            if not reg:
+                return
+            atual["status"].update(state="complete", expanded=False)
+            ss.custo_total += reg["custo_usd"]
+            historico.anexar_acompanhamento(r["id"], reg)
+        st.rerun()
+
+    pontos = pd.DataFrame([{"lat": r["lat"], "lon": r["lon"], "cor": "#E07A1F" if tem_novidade(r) else "#1D5266"}
+                           for r in laudados if r.get("lat") and r.get("lon")])
     if not pontos.empty:
-        st.map(pontos, latitude="lat", longitude="lon", size=40, zoom=12)
-    st.caption(f"{len(laudados)} laudos · {len(pontos)} no mapa. Ficam salvos só neste computador "
-               "(`chao_publico/dados/laudos/`), com o pedido como foi escrito, até você apagar.")
+        st.map(pontos, latitude="lat", longitude="lon", color="cor", size=150, zoom=12)
+    st.caption(f"{len(laudados)} laudos · {len(pontos)} no mapa"
+               + (" · 🟠 laranja = novidade desde o laudo" if any(tem_novidade(r) for r in laudados) else "")
+               + ". Ficam salvos só neste computador (`chao_publico/dados/laudos/`), com o pedido como foi escrito, "
+               "até você apagar.")
+    if pronto:
+        if st.button(f"🔄 Verificar novidades de todos os {len(laudados)} imóveis", key="verificar_todos"):
+            verificar_novidades(laudados)
+        st.caption("Busca notícias e diários oficiais publicados depois de cada laudo: obra, leilão, cessão, "
+                   "desabamento, IPTU progressivo. Usa um modelo barato, cerca de US$ 0,03 por imóvel. O laudo "
+                   "não muda: para reescrevê-lo, abra na consulta e peça a atualização.")
     for r in laudados:
-        with st.expander(f"**{r['titulo']}** · {r['data']}" + (" · 📨 com pedidos de LAI" if r.get("pedidos_lai") else "")):
+        ult = ultima_verificacao(r)
+        titulo = (f"**{r['titulo']}** · {r['data']}" + (" · 📨 com pedidos de LAI" if r.get("pedidos_lai") else "")
+                  + (" · 🆕 novidade" if tem_novidade(r) else ""))
+        with st.expander(titulo):
+            if ult:
+                (st.warning if ult.get("novidade") else st.info)(
+                    f"**{'🆕 Novidade' if ult.get('novidade') else 'Sem novidade'}** (verificado em {ult['data']})"
+                    f"\n\n{ult['texto']}")
+            # as ações ficam no topo: o laudo é longo, e embaixo dele ninguém acha os botões
+            c1, c2, c3 = st.columns(3)
+            if c1.button("💬 Tirar dúvidas sobre este laudo", key=f"conversar_{r['id']}", width="stretch",
+                         type="primary", disabled=not pronto):
+                abrir_na_consulta(r, conversar=True)
+            if c2.button("✏️ Abrir na consulta (ajustar, pedidos de LAI)", key=f"abrir_{r['id']}", width="stretch"):
+                abrir_na_consulta(r)
+            if c3.button("🔄 Verificar novidades", key=f"verificar_{r['id']}", width="stretch", disabled=not pronto):
+                verificar_novidades([r])
             st.markdown(r["documento"])
             botoes_download(r["documento"], "laudo-chao-publico", f"h_{r['id']}")
             if r.get("pedidos_lai"):
@@ -514,14 +652,6 @@ if tela == "laudados":
                 if ss.id_laudo == r["id"]:  # sem isso, o próximo ajuste regravaria o laudo apagado
                     ss.id_laudo = None
                 st.rerun()
-            if st.button("Abrir na consulta (para ajustar ou gerar pedidos de LAI)", key=f"abrir_{r['id']}"):
-                res = {"documento": r["documento"], "dossie": r.get("dossie") or [], "status": r.get("status"),
-                       "pedidos_lai": r.get("pedidos_lai"), "id_historico": r["id"]}
-                ss.conversa = [{"papel": "user", "texto": r.get("pedido") or r["titulo"]},
-                               {"papel": "assistant", "texto": r["documento"], "resultado": res}]
-                ss.dossie, ss.documento, ss.id_laudo = list(res["dossie"]), r["documento"], r["id"]
-                ss.coordenadas = (r["lat"], r["lon"]) if r.get("lat") else None
-                st.info("Laudo aberto. Volte para a tela **Consulta** na barra lateral.")
     st.stop()
 
 # ---------------------------------------------------------------- tela: consulta
@@ -551,7 +681,16 @@ for i, m in enumerate(ss.conversa):
         else:
             st.markdown(m["texto"])
 
-pedido = st.chat_input("Descreva o imóvel (endereço, nome do prédio, dono…) ou peça um ajuste no laudo",
+conversando = ss.modo_conversa and bool(ss.documento)
+if conversando:
+    c1, c2 = st.columns([3, 1], vertical_alignment="center")
+    c1.info("💬 **Modo conversa:** pergunte sobre o laudo. As respostas saem só do laudo e do dossiê, e o laudo "
+            "não muda.", icon=None)
+    if c2.button("Sair do modo conversa", width="stretch"):
+        ss.modo_conversa = False
+        st.rerun()
+pedido = st.chat_input("Pergunte sobre o laudo…" if conversando else
+                       "Descreva o imóvel (endereço, nome do prédio, dono…) ou peça um ajuste no laudo",
                        disabled=not pronto)
 if not ss.conversa:
     st.caption("⚠️ " + AVISO_ENVIO)
@@ -561,18 +700,47 @@ if not pronto and not ss.conversa:
     st.info("Cole sua chave da API da Anthropic na barra lateral para começar. Não tem uma? O passo a passo "
             "está em **Como começar**, no topo da barra lateral.")
 
-if pedido:
-    ss.conversa.append({"papel": "user", "texto": pedido})
+# "Gerar o laudo mesmo assim" depois de a triagem barrar: o mesmo pedido, sem triagem
+forcar = False
+if not pedido and pronto and ss.get("forcar_pedido"):
+    pedido, forcar = ss.pop("forcar_pedido"), True
+
+if pedido and conversando and not forcar:
+    anteriores = [(m["papel"], m["texto"]) for m in ss.conversa if m.get("duvida")]
+    ss.conversa.append({"papel": "user", "texto": pedido, "duvida": True})
     with st.chat_message("user"):
         st.markdown(pedido)
+    with st.chat_message("assistant"):
+        atual, ao_etapa, ao_evento = painel_de_etapas()
+        ao_etapa("conversa")
+        saida = com_tratamento(lambda: agentes.responder_duvida(novo_cliente(), modelo, ss.documento, ss.dossie,
+                                                                anteriores, pedido, ao_evento), atual)
+        if saida:
+            resposta, custo = saida
+            ss.custo_total += custo
+            ss.conversa.append({"papel": "assistant", "texto": resposta, "duvida": True})
+            st.rerun()
+        else:  # sem resposta, a pergunta sai da conversa para não ficar pendurada
+            ss.conversa.pop()
+elif pedido:
+    ss.modo_conversa = False  # um laudo novo ou um ajuste encerra a conversa sobre o laudo anterior
+    if not forcar:
+        ss.conversa.append({"papel": "user", "texto": pedido})
+        with st.chat_message("user"):
+            st.markdown(pedido)
 
     with st.chat_message("assistant"):
         ctx = fontes.Contexto(chave_transp, ss.dossie, chave_dados_gov)
         atual, ao_etapa, ao_evento = painel_de_etapas()
         res = com_tratamento(lambda: agentes.executar_consulta(
             novo_cliente(), modelo, pedido, ctx, ao_etapa, ao_evento, documento_anterior=ss.documento,
-            corrigir=corrigir, esforco=esforco), atual)
-        if res:
+            corrigir=corrigir, esforco=esforco, triar=not forcar), atual)
+        if res and res.get("status") in ("barrado", "destinado"):  # nada é salvo: não há laudo
+            atual["status"].update(state="complete", expanded=False)
+            ss.custo_total += res["custo_usd"]
+            ss.conversa.append({"papel": "assistant", "texto": res["documento"], "resultado": res})
+            mostrar_resultado(res, len(ss.conversa) - 1, ultimo=True)
+        elif res:
             atual["status"].update(state="complete", expanded=False)
             res["dossie"] = list(ss.dossie)
             ss.coordenadas = ctx.coordenadas or ss.coordenadas

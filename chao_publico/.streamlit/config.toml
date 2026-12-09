@@ -1,0 +1,26 @@
+# Identidade visual do Chão Público (marca/gerar_marca.py): azul #1D5266, branco e Montserrat nos títulos.
+# O Streamlit lê este arquivo da pasta de onde o app é aberto: rode `streamlit run app.py` de dentro de chao_publico/.
+
+[server]
+# serve chao_publico/static/ (a fonte fica no próprio app: nenhuma requisição ao Google Fonts)
+enableStaticServing = true
+
+[theme]
+base = "light"
+primaryColor = "#1D5266"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF3F5"
+textColor = "#1B2A31"
+linkColor = "#1D5266"
+borderColor = "#D3DEE3"
+headingFont = "Montserrat"
+headingFontWeights = 600
+baseRadius = "medium"
+
+[[theme.fontFaces]]
+family = "Montserrat"
+url = "app/static/fontes/Montserrat.ttf"
+weight = "100 900"
+
+[theme.sidebar]
+backgroundColor = "#EEF3F5"

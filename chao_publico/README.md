@@ -18,14 +18,21 @@ sessão do navegador: não é gravada em disco.
 ## Como rodar
 
 ```bash
+cd chao_publico
 pip install -r requirements.txt
 streamlit run app.py
 ```
+
+Rode de dentro de `chao_publico/`: é dali que o Streamlit lê o tema da marca (`.streamlit/config.toml`, azul
+`#1D5266` e Montserrat nos títulos). A marca está em [marca/](marca/), e o PDF do laudo usa o mesmo logo e a
+mesma fonte. A Montserrat fica em `static/fontes/` (licença SIL OFL 1.1, em `static/fontes/OFL.txt`) e é servida
+pelo próprio app, sem chamar o Google Fonts.
 
 ## Os agentes
 
 | agente | o que faz | ferramentas |
 |:--|:--|:--|
+| **Triagem** | antes de tudo, vê se o imóvel está claramente em uso normal (comércio aberto, órgão atendendo, prédio habitado): se estiver, barra o laudo e só explica por quê, com a fonte. Se o imóvel já tiver destino social decidido (cedido para moradia, edital de retrofit, obra em andamento), dá a boa notícia com as fontes. Na dúvida, segue. Ocupação por movimento de moradia não conta como uso. Nos dois casos, a pessoa pode continuar mesmo assim | Claude Haiku 5.5 com até 3 buscas na web (cerca de 15 s e US$ 0,03) |
 | **Pesquisador** | reúne os fatos e registra cada um no dossiê (E1, E2…) com URL e trecho literal | bases públicas abaixo + busca e leitura na web |
 | **Redator** | escreve o laudo **só** com o dossiê; o que falta vira "não encontrado" | nenhuma |
 | **Regra 7b** (sem IA) | confere se cada número do laudo aparece no trecho da evidência [E#] citada ao lado; se tudo bater, o laudo sai sem o revisor | nenhuma ([conferencia.py](conferencia.py)) |
@@ -101,7 +108,8 @@ Sonnet 5.5 ou o Haiku 5.5, que são mais baratos. Uma consulta completa faz vár
 ## Arquivos
 
 - [app.py](app.py): interface de chat (Streamlit), com as telas *Consulta* e *Imóveis laudados* (mapa)
-- [agentes.py](agentes.py): os agentes (pesquisador, redator, revisor e pedidos de LAI), seus prompts e o laço
+- [agentes.py](agentes.py): os agentes (triagem, pesquisador, redator, revisor, leitor de documentos, pedidos de
+  LAI, acompanhamento e conversa), seus prompts e o laço
   de ferramentas
 - [fontes.py](fontes.py): as ferramentas de consulta às bases públicas, inclusive a leitura própria de páginas
   e PDFs (`ler_pagina`), que tenta a cópia do Wayback Machine quando o site saiu do ar ou só abre no navegador
@@ -119,6 +127,15 @@ Sonnet 5.5 ou o Haiku 5.5, que são mais baratos. Uma consulta completa faz vár
   resposta da LAI, certidão de débitos, vistoria) em PDF, texto ou foto. Um agente leitor registra os fatos no
   dossiê (sem nome nem CPF de pessoa física), e o laudo é reescrito e revisado. Documento oficial prevalece
   sobre inferência. PDF escaneado e foto só no modo chave de API; o modo assinatura lê só documento com texto.
+  Texto com menos de 80 caracteres (sem espaços) é recusado antes de qualquer chamada ao modelo. Se o leitor
+  não achar fato novo, o laudo fica como está, sem passar de novo pelo redator e pelo revisor.
+- **Tirar dúvidas:** o botão *💬 Tirar dúvidas sobre este laudo* abre o modo conversa. As perguntas são
+  respondidas só com o laudo e o dossiê, citando as evidências, e o laudo não muda. Termos como PEUC e LAI
+  vêm explicados como explicação geral, separados dos fatos do dossiê.
 - **Imóveis laudados:** cada consulta concluída é salva e vira um ponto no mapa, de onde pode ser reaberta
   para ajuste. Hoje fica no computador de quem roda o app; para várias pessoas usarem juntas, isso precisa
   virar um banco de dados compartilhado.
+- **Verificar novidades:** na tela *Laudados*, um botão por imóvel (ou um para todos) procura notícias e
+  diários oficiais publicados depois do laudo: obra, leilão, cessão, desabamento, IPTU progressivo. Ele usa o
+  Haiku, com no máximo 4 buscas, a cerca de US$ 0,04 por imóvel. O resultado fica guardado no laudo, e o
+  imóvel com novidade ganha 🆕 e fica laranja no mapa. O laudo em si não muda.

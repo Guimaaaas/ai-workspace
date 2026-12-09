@@ -1,5 +1,6 @@
 """Os agentes do Chão Público e o fluxo que os liga (imóveis ociosos e função social).
 
+triagem (Haiku, até 3 buscas)   -> imóvel claramente em uso: barra; já com destino social: avisa (boa notícia)
 pesquisador (ferramentas + web) -> dossiê de evidências E1..En
 redator (sem ferramentas)       -> laudo: custo do abandono, situação fiscal (IPTU) e aptidão para função social
 regra 7b (conferencia.py)       -> cada número do laudo está no trecho da evidência citada? se sim, o laudo sai
@@ -10,6 +11,7 @@ se REVISAR: o redator corrige (até 2 vezes, cada uma revisada); se sobrar erro,
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 
 import anthropic
 
@@ -356,6 +358,47 @@ Ao terminar, responda com um resumo curto: o que foi registrado (por id), que la
 fechadas, o que o documento contradiz e o que continua faltando."""
 
 
+# A triagem roda antes da pesquisa (que leva de 7 a 18 min): barra só o caso óbvio de imóvel em uso, avisa quando
+# o imóvel já tem destino social (boa notícia, com as fontes) e, na dúvida, segue.
+MODELO_TRIAGEM = "claude-haiku-5-5"
+TRIAGEM = """Você é a TRIAGEM do Chão Público, um sistema que faz laudos de imóveis OCIOSOS: prédio ou terreno, \
+público ou privado, sem uso, subutilizado, abandonado, em ruína ou com obra parada. A pesquisa completa leva de 7 a \
+18 minutos e custa caro. Antes dela, você decide em menos de um minuto se o pedido é um caso que o sistema atende.
+
+AVISE (boa notícia) quando há fonte confiável, dos últimos 24 meses, de que o imóvel JÁ TEM um destino social \
+decidido: cedido, doado ou transferido para moradia popular ou de interesse social; projeto habitacional aprovado \
+ou contratado; edital de retrofit lançado; obra de reforma para esse fim em andamento; desapropriado e já entregue \
+a um equipamento público funcionando. Uma promessa vaga ("o governo estuda", "pode virar") NÃO basta. \
+Diga o que foi decidido, por quem, para quantas famílias ou para qual uso, e em que etapa está, com cada fonte \
+(link e data). Explique que o laudo ainda pode servir para acompanhar e cobrar o cumprimento (prazo, obra parada), \
+e que a pessoa pode continuar mesmo assim.
+
+BARRE só os casos óbvios:
+- o imóvel está claramente em uso normal HOJE, com prova recente (dos últimos 12 meses): comércio ou shopping \
+aberto, hospital ou escola funcionando, órgão público atendendo, prédio residencial habitado por moradores, \
+empresa operando no endereço;
+- o pedido não é sobre um imóvel (pergunta genérica, outro assunto).
+
+SIGA (não barre):
+- na dúvida, ou quando a busca não achou nada sobre o imóvel;
+- quando o imóvel está ocupado por movimento de moradia ou por famílias sem-teto: essa ocupação não é uso pelo \
+dono, e o abandono pelo dono é justamente o tema do laudo;
+- quando só parte do imóvel está em uso (térreo com loja e andares vazios), ou quando ele fechou há pouco tempo;
+- quando a pessoa diz que está abandonado e você não acha prova recente do contrário;
+- terreno vazio, obra parada, prédio em ruína ou interditado.
+
+Se o imóvel está em uso normal, BARRE, mesmo que haja notícia de destino. Se está ocupado ou vazio e já tem \
+destino social decidido, AVISE.
+
+Faça no máximo 3 buscas, só para saber se o imóvel está em uso hoje e se já tem destino social decidido. Não pesquise \
+dono, IPTU nem leis.
+Responda em até 5 frases, em português claro, dirigidas à pessoa que pediu: o que você encontrou, com o link da \
+fonte e a data dela. Se for barrar, diga por que o laudo não seria útil e que, se a pessoa souber de algo que a busca \
+não mostrou (por exemplo, que o prédio fechou), ela pode pedir o laudo mesmo assim. \
+Nunca escreva nome nem dado de pessoa física.
+Na ÚLTIMA linha, sozinha, escreva `TRIAGEM: SEGUIR`, `TRIAGEM: AVISAR` ou `TRIAGEM: BARRAR`."""
+
+
 @dataclass
 class Agente:
     nome: str
@@ -372,6 +415,7 @@ AGENTES = {
                       + [WEB_FETCH_REVISOR], "high"),
     "leitor": Agente("Leitor de documentos", LEITOR,
                      [f for f in fontes.FERRAMENTAS if f["name"] == "registrar_evidencia"], "medium"),
+    "triagem": Agente("Triagem", TRIAGEM, [{**WEB_SEARCH, "max_uses": 3}], "low"),
     "lai": Agente("Pedidos de LAI", PEDIDOS_LAI,
                   [f for f in fontes.FERRAMENTAS if f["name"] == "ler_pagina"]
                   + [{**WEB_SEARCH, "max_uses": 6}], "medium"),
@@ -458,6 +502,24 @@ def _dossie_txt(dossie):
     return json.dumps(dossie, ensure_ascii=False, indent=1) if dossie else "(vazio)"
 
 
+def decisao_triagem(texto):
+    """BARRAR ou AVISAR só se a última marcação disser isso; qualquer outra coisa (inclusive resposta cortada) segue."""
+    m = re.findall(r"TRIAGEM:\s*(SEGUIR|AVISAR|BARRAR)", texto or "")
+    return m[-1] if m else "SEGUIR"
+
+
+def triagem(client, pedido, ao_etapa, ao_evento):
+    """Roda a triagem. Devolve (decisao, justificativa, custo_usd)."""
+    ao_etapa("triagem")
+    uso = Uso()
+    texto = rodar_agente(client, MODELO_TRIAGEM, AGENTES["triagem"], f"PEDIDO DO USUÁRIO:\n{pedido}",
+                         fontes.Contexto(), uso, ao_evento)
+    decisao = decisao_triagem(texto)
+    justificativa = re.sub(r"\s*`?TRIAGEM:\s*(SEGUIR|AVISAR|BARRAR)`?\s*$", "", texto or "").strip()
+    ao_evento("triagem", "triagem", {"decisao": decisao, "justificativa": justificativa})
+    return decisao, justificativa, uso.custo(MODELO_TRIAGEM)
+
+
 def veredito(revisao):
     m = re.findall(r"VEREDITO:\s*(APROVADO|REVISAR)", revisao or "")
     return m[-1] if m else "REVISAR"
@@ -535,14 +597,23 @@ def _com_uso(res, uso, modelo, resumo):
 
 
 def executar_consulta(client, modelo, pedido, ctx, ao_etapa, ao_evento, documento_anterior=None,
-                      corrigir=True, esforco=None, max_rodadas=2, regra_7b=True):
+                      corrigir=True, esforco=None, max_rodadas=2, regra_7b=True, triar=True):
     """Roda o fluxo completo. ao_etapa(nome) abre uma etapa na interface; ao_evento registra passos.
 
     A regra 7b confere os números; se ela acusar problema, o revisor entra. A revisão é interna: o redator
     corrige até `max_rodadas` vezes; se ainda sobrar problema grave ou médio, faz uma versão conservadora que
     retira o que não pôde ser confirmado. O laudo entregue nunca carrega um erro que o revisor apontou.
     `regra_7b=False` é o fluxo antigo (revisor sempre), usado nas fases C, C2 e D da avaliação.
+    Num laudo novo (sem documento_anterior), a triagem roda antes; se ela barrar, volta {"status": "barrado"}, e se
+    o imóvel já tiver destino social, {"status": "destinado"}, com a justificativa no lugar do laudo. `triar=False` pula a triagem (quem pediu "gerar mesmo assim", e a avaliação).
     """
+    custo_triagem = 0.0
+    if triar and not documento_anterior:
+        decisao, justificativa, custo_triagem = triagem(client, pedido, ao_etapa, ao_evento)
+        if decisao in ("BARRAR", "AVISAR"):  # AVISAR: o imóvel já tem destino social (boa notícia)
+            return {"documento": justificativa, "status": "barrado" if decisao == "BARRAR" else "destinado", "revisoes": None, "veredito": None,
+                    "rodadas_correcao": 0, "resumo_pesquisa": "", "custo_usd": custo_triagem, "tokens": None,
+                    "pedido": pedido}
     uso = Uso()
     anterior = f"\n\nDOCUMENTO ANTERIOR (para atualizar):\n{documento_anterior}" if documento_anterior else ""
 
@@ -556,7 +627,9 @@ def executar_consulta(client, modelo, pedido, ctx, ao_etapa, ao_evento, document
     base = f"PEDIDO DO USUÁRIO:\n{pedido}\n\nDOSSIÊ:\n{_dossie_txt(ctx.dossie)}\n\nNOTAS DO PESQUISADOR:\n{resumo}"
     res = _redigir_e_revisar(client, modelo, base, anterior, ctx, uso, ao_etapa, ao_evento, esforco, corrigir,
                              max_rodadas, regra_7b=regra_7b)
-    return _com_uso(res, uso, modelo, resumo)
+    res = _com_uso(res, uso, modelo, resumo)
+    res["custo_usd"] += custo_triagem
+    return res
 
 
 def corrigir_laudo(client, modelo, pedido, resumo, documento, revisao, ctx, ao_etapa, ao_evento, esforco=None,
@@ -594,6 +667,10 @@ def atualizar_com_documentos(client, modelo, documentos, ctx, ao_etapa, ao_event
         mensagem = intro + "".join(f"\n=== {d['nome']} ===\n{d['texto']}\n" for d in documentos)
     resumo = rodar_agente(client, modelo, AGENTES["leitor"], mensagem, ctx, uso, ao_evento, esforco)
     ao_evento("fim", "leitor", {"novas_evidencias": len(ctx.dossie) - n_antes, "resumo": resumo})
+    if len(ctx.dossie) == n_antes:
+        # nada novo no dossiê: reescrever e revisar o laudo só gastaria tempo e tokens para chegar ao mesmo laudo
+        return _com_uso({"documento": documento_anterior, "status": "sem_novidade", "revisoes": None,
+                         "veredito": None, "rodadas_correcao": 0}, uso, modelo, resumo)
 
     base = (f"PEDIDO DO USUÁRIO:\n{pedido_original}\n(atualização com documentos enviados: {nomes})\n\n"
             f"DOSSIÊ:\n{_dossie_txt(ctx.dossie)}\n\nNOTAS DO LEITOR DE DOCUMENTOS:\n{resumo}")
@@ -609,6 +686,64 @@ def gerar_pedidos_lai(client, modelo, laudo, ctx, ao_evento, esforco=None):
     uso = Uso()
     texto = rodar_agente(client, modelo, AGENTES["lai"],
                          f"LAUDO:\n{laudo}\n\nDOSSIÊ:\n{_dossie_txt(ctx.dossie)}", ctx, uso, ao_evento, esforco)
+    return texto, uso.custo(modelo)
+
+
+# ---------------------------------------------------------------- acompanhamento dos imóveis já laudados
+ACOMPANHAMENTO = """Você é o agente de ACOMPANHAMENTO do Chão Público. Um movimento social já tem um laudo deste \
+imóvel ocioso e quer saber se algo mudou DEPOIS da data do laudo.
+
+Procure notícias, diários oficiais ou páginas de órgãos publicadas DEPOIS da data do laudo sobre este imóvel: \
+obra iniciada, parada ou concluída; leilão, venda ou doação; cessão ou destinação para moradia ou outro uso social; \
+edital de retrofit; desapropriação; demolição, desabamento, incêndio ou interdição; ocupação, desocupação ou \
+reintegração de posse; notificação de PEUC ou IPTU progressivo; decisão judicial.
+
+Regras:
+- Faça no máximo 4 buscas. Só conte o que for deste imóvel (confira o endereço ou o nome) e tiver data posterior à \
+do laudo. O que o laudo já diz não é novidade.
+- Para cada novidade: o que aconteceu, a data e o link da fonte, numa linha.
+- Se não achar nada, diga isso em uma frase. Não invente nem especule.
+- Nunca escreva nome nem dado de pessoa física.
+- Na ÚLTIMA linha, sozinha, escreva `NOVIDADE: SIM` ou `NOVIDADE: NAO`."""
+AGENTES["acompanhamento"] = Agente("Acompanhamento", ACOMPANHAMENTO, [{**WEB_SEARCH, "max_uses": 4}], "low")
+
+
+def acompanhar(client, titulo, pedido, data_laudo, laudo, ao_evento):
+    """Procura novidades do imóvel desde o laudo. Devolve {"data", "novidade", "texto", "custo_usd"}."""
+    uso = Uso()
+    texto = rodar_agente(client, MODELO_TRIAGEM, AGENTES["acompanhamento"],
+                         f"IMÓVEL: {titulo}\nPEDIDO ORIGINAL: {pedido}\nDATA DO LAUDO: {data_laudo}\n\n"
+                         f"INÍCIO DO LAUDO (o que já se sabia):\n{(laudo or '')[:5000]}", fontes.Contexto(), uso,
+                         ao_evento)
+    m = re.findall(r"NOVIDADE:\s*(SIM|NAO|NÃO)", texto or "")
+    novidade = bool(m) and m[-1] == "SIM"
+    texto = re.sub(r"\s*`?NOVIDADE:\s*(SIM|NAO|NÃO)`?\s*$", "", texto or "").strip()
+    return {"data": datetime.now().strftime("%Y-%m-%d %H:%M"), "novidade": novidade, "texto": texto,
+            "custo_usd": uso.custo(MODELO_TRIAGEM)}
+
+
+# ---------------------------------------------------------------- conversa sobre o laudo
+CONVERSA = """Você tira dúvidas sobre um laudo do Chão Público (imóvel ocioso) para quem o pediu, em geral uma \
+liderança de movimento social. O laudo e o dossiê de evidências estão abaixo.
+
+Regras:
+- Fatos sobre o imóvel saem SÓ do laudo e do dossiê. Cite a evidência ([E3]) e, quando ajudar, o link dela.
+- Se a resposta não está no laudo nem no dossiê, diga isso claramente. Sugira o caminho: pedir um ajuste do laudo \
+(sair do modo conversa e escrever no chat), anexar um documento ou fazer um pedido de LAI.
+- Pode explicar termos e procedimentos (PEUC, IPTU progressivo, LAI, função social, dívida ativa, como protocolar) \
+com conhecimento geral, deixando claro que é explicação e não fato do dossiê.
+- Respostas curtas e diretas, em português simples. Não invente números. Não acuse ninguém de crime.
+- Nunca escreva nome nem dado de pessoa física."""
+
+
+def responder_duvida(client, modelo, laudo, dossie, conversa, pergunta, ao_evento):
+    """Responde uma pergunta sobre o laudo. `conversa`: [(papel, texto)] das perguntas anteriores. (texto, custo)."""
+    uso = Uso()
+    # laudo e dossiê vão no system, que fica em cache entre as perguntas da mesma conversa
+    agente = Agente("Conversa", f"{CONVERSA}\n\nLAUDO:\n{laudo}\n\nDOSSIÊ:\n{_dossie_txt(dossie)}", [], "low")
+    antes = "".join(f"{'PESSOA' if p == 'user' else 'VOCÊ'}: {t}\n\n" for p, t in conversa[-10:])
+    mensagem = (f"CONVERSA ATÉ AQUI:\n{antes}" if antes else "") + f"PERGUNTA:\n{pergunta}"
+    texto = rodar_agente(client, modelo, agente, mensagem, fontes.Contexto(), uso, ao_evento, max_iter=4)
     return texto, uso.custo(modelo)
 
 

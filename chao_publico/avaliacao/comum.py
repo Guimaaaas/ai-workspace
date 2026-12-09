@@ -5,6 +5,7 @@ pessoa física, e é justamente isso que a métrica de violações procura.
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -54,7 +55,9 @@ CAMPOS = {
 
 
 def carregar_casos():
-    casos = json.loads((RAIZ / "casos.json").read_text(encoding="utf-8"))["casos"]
+    """Os casos de casos.json (o piloto) ou do arquivo que a variável CASOS indicar (CASOS=casos_e1.json)."""
+    arquivo = os.environ.get("CASOS", "casos.json")
+    casos = json.loads((RAIZ / arquivo).read_text(encoding="utf-8"))["casos"]
     for c in casos:
         faltando = [k for k in ("id", "imovel", "pedido", "campos_esperados") if not c.get(k)]
         if faltando or "PREENCHER" in json.dumps(c, ensure_ascii=False):

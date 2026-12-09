@@ -27,6 +27,12 @@ def salvar(resultado, pedido, coordenadas, modelo, pedidos_lai=None, id_existent
                 "lat": coordenadas[0] if coordenadas else None, "lon": coordenadas[1] if coordenadas else None,
                 "documento": resultado["documento"], "dossie": resultado.get("dossie", []),
                 "pedidos_lai": pedidos_lai}
+    antigo = PASTA / f"{lid}.json"
+    if id_existente and antigo.exists():  # um laudo atualizado mantém as verificações de novidade já feitas
+        try:
+            registro["acompanhamentos"] = json.loads(antigo.read_text(encoding="utf-8")).get("acompanhamentos") or []
+        except (json.JSONDecodeError, OSError):
+            pass
     (PASTA / f"{lid}.json").write_text(json.dumps(registro, ensure_ascii=False, indent=1), encoding="utf-8")
     return lid
 
@@ -36,6 +42,15 @@ def anexar_pedidos_lai(lid, texto):
     if arq.exists():
         reg = json.loads(arq.read_text(encoding="utf-8"))
         reg["pedidos_lai"] = texto
+        arq.write_text(json.dumps(reg, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def anexar_acompanhamento(lid, registro):
+    """Guarda uma verificação de novidades ({"data", "novidade", "texto", ...}) no laudo, da mais nova à mais antiga."""
+    arq = PASTA / f"{lid}.json"
+    if arq.exists():
+        reg = json.loads(arq.read_text(encoding="utf-8"))
+        reg["acompanhamentos"] = [registro] + (reg.get("acompanhamentos") or [])
         arq.write_text(json.dumps(reg, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
