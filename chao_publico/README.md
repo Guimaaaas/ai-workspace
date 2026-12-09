@@ -28,7 +28,8 @@ streamlit run app.py
 |:--|:--|:--|
 | **Pesquisador** | reúne os fatos e registra cada um no dossiê (E1, E2…) com URL e trecho literal | bases públicas abaixo + busca e leitura na web |
 | **Redator** | escreve o laudo **só** com o dossiê; o que falta vira "não encontrado" | nenhuma |
-| **Revisor** | parte de "não passa", confere cada número contra o trecho da fonte, refaz as consultas às bases, abre links, dá o veredito | as mesmas bases do pesquisador (sem registrar evidência) + leitura na web |
+| **Regra 7b** (sem IA) | confere se cada número do laudo aparece no trecho da evidência [E#] citada ao lado; se tudo bater, o laudo sai sem o revisor | nenhuma ([conferencia.py](conferencia.py)) |
+| **Revisor** | só se a regra 7b acusar problema: parte de "não passa", confere cada afirmação contra o trecho da fonte, refaz as consultas às bases, abre links, dá o veredito | as mesmas bases do pesquisador (sem registrar evidência) + leitura na web |
 
 A revisão é **interna**: quem usa o app recebe só o laudo final. Se o revisor apontar problema grave ou médio,
 o redator corrige e o revisor confere de novo, até 2 rodadas. Se ainda sobrar problema, o redator faz uma

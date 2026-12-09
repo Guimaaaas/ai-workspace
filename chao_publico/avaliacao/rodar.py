@@ -1,8 +1,12 @@
-"""Gera os laudos das 4 fases (2.2) sobre os mesmos casos.
+"""Gera os laudos das fases (2.2) sobre os mesmos casos.
 
     python -m avaliacao.rodar A          # fase manual: escreve os textos para colar no claude.ai
-    python -m avaliacao.rodar B C D      # fases automáticas (modo assinatura; --api para usar a chave)
+    python -m avaliacao.rodar B C2 D2 D3 # fases automáticas (modo assinatura; --api para usar a chave)
     opções: --casos id1,id2  --modelo claude-opus-5-5  --api  --refazer
+
+C2, D2 e D3 partem da mesma pesquisa e do mesmo laudo (os da C2), para que a diferença entre elas seja só a
+revisão. D2: o revisor roda sempre. D3: a regra 7b confere os números do laudo da C2; se nada falhar, o laudo
+sai como está, sem revisor; se falhar, a D3 é a D2 (reaproveitada, se já existir). Rode C2 antes de D2 e D3.
 
 Fase A, no claude.ai: conta sem histórico, memória desligada, busca na web ligada, sem instruções
 personalizadas, UMA CONVERSA NOVA POR LAUDO. Salve a resposta inteira, com os links, em
@@ -15,6 +19,8 @@ from datetime import datetime
 
 from . import comum
 from .comum import agentes
+
+import conferencia  # noqa: E402  (comum.py põe chao_publico/ no caminho)
 
 
 def texto_fase(fase, caso):
@@ -53,35 +59,67 @@ def _rodar_b(client, modelo, caso):
     return {"documento": texto, "custo_usd": uso.custo(modelo), "tokens": tokens, "status": "ok"}, []
 
 
+def _base_c2(fase, caso):
+    base = comum.ler_json(comum.SAIDA / "laudos" / "C2" / f"{caso['id']}.json")
+    md = comum.SAIDA / "laudos" / "C2" / f"{caso['id']}.md"
+    if not base or not md.exists() or not base.get("revisoes"):
+        raise SystemExit(f"{fase}/{caso['id']}: rode a C2 deste caso antes")
+    return base, md.read_text(encoding="utf-8")
+
+
+def _rodar_d3(caso, client, modelo):
+    """A regra 7b sobre o laudo da C2. Devolve (documento, meta) já com o custo e o tempo somados aos da C2."""
+    base_c2, doc_c2 = _base_c2("D3", caso)
+    problemas = conferencia.conferir(doc_c2, base_c2["dossie"])
+    comum.log("regra_7b", "conferencia", {"problemas": problemas})
+    comuns = {"fase": "D3", "caso": caso["id"], "modelo": modelo, "data": datetime.now().strftime("%Y-%m-%d %H:%M"),
+              "dossie": base_c2["dossie"], "resumo_pesquisa": base_c2.get("resumo_pesquisa"),
+              "conferencia_7b": problemas, "revisor_rodou": bool(problemas)}
+    if not problemas:
+        # o laudo da C2 sai sem revisor: o custo é o da C2 sem a revisão que ela fez
+        rev = base_c2.get("custo_revisor_usd")
+        custo = round(base_c2["custo_usd"] - rev, 4) if rev is not None and base_c2.get("custo_usd") else None
+        return doc_c2, {**comuns, "modo": base_c2.get("modo"), "tempo_s": None, "custo_usd": custo,
+                        "custo_nota": None if custo is not None else
+                        "a C2 deste caso não separou o custo do revisor (rodada antes de 08/12/2026)",
+                        "tokens": None, "status": "aprovado_regra", "revisoes": []}
+    md_d2 = comum.SAIDA / "laudos" / "D2" / f"{caso['id']}.md"
+    meta_d2 = comum.ler_json(comum.SAIDA / "laudos" / "D2" / f"{caso['id']}.json")
+    if meta_d2 and md_d2.exists():  # a regra acusou: a D3 é exatamente a D2, que já rodou
+        return md_d2.read_text(encoding="utf-8"), {**meta_d2, **comuns, "reaproveitou_d2": True}
+    documento, meta = rodar_caso("D2", caso, client, modelo)
+    return documento, {**meta, **comuns}
+
+
 def rodar_caso(fase, caso, client, modelo):
     inicio = time.time()
 
     def etapa(nome):
         print(f"  [{nome}]", flush=True)
     base_c2 = None
+    if fase == "D3":
+        return _rodar_d3(caso, client, modelo)
     if fase == "B":
         res, dossie = _rodar_b(client, modelo, caso)
     elif fase == "D2":
         # mesma pesquisa, mesmo laudo e mesma revisão da C2; só a correção é nova
-        base_c2 = comum.ler_json(comum.SAIDA / "laudos" / "C2" / f"{caso['id']}.json")
-        md_c2 = comum.SAIDA / "laudos" / "C2" / f"{caso['id']}.md"
-        if not base_c2 or not md_c2.exists() or not base_c2.get("revisoes"):
-            raise SystemExit(f"D2/{caso['id']}: rode a C2 deste caso antes")
+        base_c2, doc_c2 = _base_c2("D2", caso)
         ctx = comum.contexto()
         ctx.dossie = list(base_c2["dossie"])
         res = agentes.corrigir_laudo(client, modelo, caso["pedido"], base_c2.get("resumo_pesquisa") or "",
-                                     md_c2.read_text(encoding="utf-8"), base_c2["revisoes"][0], ctx, etapa,
-                                     comum.log)
+                                     doc_c2, base_c2["revisoes"][0], ctx, etapa, comum.log)
         dossie = ctx.dossie
     else:
         ctx = comum.contexto()
+        # C e C2: uma revisão, sem correção. Sem a regra 7b: a C2 precisa da revisão para a D2 partir dela
         res = agentes.executar_consulta(client, modelo, caso["pedido"], ctx, etapa, comum.log,
-                                        corrigir=(fase == "D"))  # C e C2: uma revisão, sem correção
+                                        corrigir=(fase == "D"), regra_7b=False)
         dossie = ctx.dossie
     meta = {"fase": fase, "caso": caso["id"], "modelo": modelo, "data": datetime.now().strftime("%Y-%m-%d %H:%M"),
             "modo": "assinatura" if comum.eh_assinatura(client) else "api",
             "tempo_s": round(time.time() - inicio), "custo_usd": round(res.get("custo_usd") or 0, 4),
             "tokens": res.get("tokens"), "status": res.get("status"), "revisoes": res.get("revisoes"),
+            "custo_revisor_usd": res.get("custo_revisor_usd"),
             "dossie": dossie, "resumo_pesquisa": res.get("resumo_pesquisa")}
     if base_c2:  # o custo e o tempo da D2 incluem os da C2, de que ela parte
         meta.update(custo_correcao_usd=meta["custo_usd"], tempo_correcao_s=meta["tempo_s"],
@@ -122,8 +160,9 @@ def main():
                 continue
             md.write_text(documento, encoding="utf-8")
             comum.gravar_json(destino / f"{caso['id']}.json", meta)
-            custo = "custo equivalente na API" if meta["modo"] == "assinatura" else "custo"
-            print(f"  ok: {meta['tempo_s']} s, {custo} US$ {meta['custo_usd']:.2f}")
+            custo = "custo equivalente na API" if meta.get("modo") == "assinatura" else "custo"
+            valor = f"US$ {meta['custo_usd']:.2f}" if meta.get("custo_usd") is not None else "não separado"
+            print(f"  ok: {meta.get('tempo_s')} s, {custo} {valor}")
 
 
 if __name__ == "__main__":

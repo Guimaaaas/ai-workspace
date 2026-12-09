@@ -44,8 +44,8 @@ Recife quebrados.
 > Nenhum dado deixou de guardar.
 
 ou seja: o fluxo agora tem o passo **7b**, uma regra que confere se cada número do laudo aparece no trecho
-da evidência citada, e o revisor só roda quando ela acusa problema. a 7b **ainda não está no código**, e
-nem o quanto ela economiza nem se ela segura o mesmo erro que o revisor foram medidos: entra como ablação
+da evidência citada, e o revisor só roda quando ela acusa problema. a 7b está no código desde 08/12/2026
+([conferencia.py](../../chao_publico/conferencia.py), fase D3 em `rodar.py`), mas nem o quanto ela economiza nem se ela segura o mesmo erro que o revisor foram medidos: entra como ablação
 no § 2.2.
 
 ## 1 · os experimentos e a comunidade de cada um
@@ -134,7 +134,7 @@ Sai:
 | tirar as ferramentas e o dossiê (B contra C) | erro silencioso sobe | se consultar as bases direto, e não pela busca, é o que segura o número certo |
 | tirar as melhorias da v2: vínculo lote-imóvel, texto das leis, datas da página (C contra C2) | erro silencioso sobe | se as correções vindas dos erros da primeira rodada funcionam |
 | tirar o revisor, com o mesmo dossiê (C2 contra D2) | erro silencioso sobe pouco | se o revisor se paga |
-| trocar o revisor que roda sempre pela regra 7b do flx, com o revisor só quando ela acusa problema (D2 contra D3) | erro silencioso igual ao da D2; custo e tempo entre os da C2 e os da D2 | se a regra de números segura o que o revisor segura, mais barato. **não rodou: a 7b ainda não está no código** |
+| trocar o revisor que roda sempre pela regra 7b do flx, com o revisor só quando ela acusa problema (D2 contra D3) | erro silencioso igual ao da D2; custo e tempo entre os da C2 e os da D2 | se a regra de números segura o que o revisor segura, mais barato. **não rodou nos laudos.** um teste sem custo sobre os 6 laudos C2 do piloto mostrou que a regra acusaria os 6, e então a D3 seria igual à D2 em todos |
 | trocar o gerador por um modelo menor (Claude Sonnet 5.5 no lugar do Opus 5.5) | erro silencioso sobe; custo cai | se o ganho é da arquitetura ou do modelo grande. **não rodou no piloto** |
 | tirar a conta feita por código: o redator calcula os valores do laudo (IPTU acumulado, dívida, multas) sem a calculadora (D2 contra D2 sem calculadora) | erro silencioso sobe nos números calculados | se a escolha que o tec apontou ("conta nossa" sem a calculadora chamada) é o que segura o número certo. **não rodou no piloto** |
 

@@ -15,7 +15,7 @@ flowchart TD
     R6["6 · registrar cada fato no dossiê<br/>(URL + trecho)"]
     D6[("dossiê da consulta")]
     I7{{"7 · redator escreve o laudo<br/>só com o dossiê"}}
-    R7b["7b · conferir se cada número do laudo<br/>está no trecho da evidência citada<br/>(planejado)"]
+    R7b["7b · conferir se cada número do laudo<br/>está no trecho da evidência citada<br/>(conferencia.py)"]
     I8{{"8 · só se a 7b acusar: revisor confere<br/>cada afirmação na fonte e dá o veredito"}}
     R9["9 · veredito REVISAR? até 2 correções;<br/>se sobrar erro, versão conservadora"]
     I10{{"10 · redator corrige<br/>ou retira o que não confirmou"}}

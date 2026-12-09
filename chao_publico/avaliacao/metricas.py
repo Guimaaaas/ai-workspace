@@ -22,7 +22,8 @@ from . import comum
 LEITURA = [("B", "A", "o nosso prompt sozinho ajuda?"), ("C", "B", "as ferramentas e o dossiê se pagam?"),
            ("D", "C", "o revisor se paga?"), ("D", "A", "o Chão Público completo contra o que o movimento faz hoje"),
            ("C2", "C", "as melhorias da v2 ajudam?"), ("C2", "B", "a v2 passa o prompt sozinho?"),
-           ("D2", "C2", "o revisor se paga, com o mesmo dossiê?"), ("D2", "B", "a v2 completa passa o prompt sozinho?")]
+           ("D2", "C2", "o revisor se paga, com o mesmo dossiê?"), ("D2", "B", "a v2 completa passa o prompt sozinho?"),
+           ("D3", "D2", "a regra 7b segura o que o revisor segura, mais barato?")]
 METRICAS = ["factscore", "precisao_citacao", "taxa_contradicao", "cobertura", "violacoes"]
 
 

@@ -18,11 +18,13 @@ import agentes  # noqa: E402
 import fontes  # noqa: E402
 
 SAIDA = RAIZ.parent / "dados" / "avaliacao"
-FASES = ("A", "B", "C", "D", "C2", "D2")
+FASES = ("A", "B", "C", "D", "C2", "D2", "D3")
 NOMES_FASE = {"A": "Claude puro (claude.ai)", "B": "Claude com o nosso prompt (só web)",
               "C": "Chão Público sem revisor", "D": "Chão Público completo",
               # versão 2: vínculo lote-imóvel, leis lidas, datas e contas marcadas, links clicáveis, revisor focado
-              "C2": "Chão Público v2 sem revisor", "D2": "Chão Público v2: correção sobre o laudo da C2"}
+              "C2": "Chão Público v2 sem revisor", "D2": "Chão Público v2: correção sobre o laudo da C2",
+              # D3: a regra 7b (conferencia.py) decide se o laudo da C2 sai direto ou passa pela correção da D2
+              "D3": "Chão Público v2 com a regra 7b: revisor só se a regra acusar"}
 
 # o verificador deve ser um modelo DIFERENTE do que gerou os laudos (cuidado 2.4.2)
 MODELO_VERIFICADOR = "claude-sonnet-5-5"
@@ -152,3 +154,6 @@ def log(etapa, nome, dados=None):
         print(f"    · {nome}", flush=True)
     elif etapa == "aviso":
         print(f"    ! {nome}: {dados}", flush=True)
+    elif etapa == "regra_7b":
+        n = len(dados["problemas"])
+        print(f"    regra 7b: {n} número(s) sem fonte" + (" → revisor" if n else " → laudo sai sem revisor"), flush=True)

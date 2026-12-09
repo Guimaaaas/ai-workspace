@@ -1,9 +1,10 @@
-"""Os três agentes do Chão Público e o fluxo que os liga (imóveis ociosos e função social).
+"""Os agentes do Chão Público e o fluxo que os liga (imóveis ociosos e função social).
 
 pesquisador (ferramentas + web) -> dossiê de evidências E1..En
 redator (sem ferramentas)       -> laudo: custo do abandono, situação fiscal (IPTU) e aptidão para função social
-revisor (web_fetch)             -> confere cada número contra o dossiê; VEREDITO: APROVADO | REVISAR
-se REVISAR: o redator corrige uma vez e o revisor dá o veredito final.
+regra 7b (conferencia.py)       -> cada número do laudo está no trecho da evidência citada? se sim, o laudo sai
+revisor (só se a 7b acusar)     -> confere cada afirmação contra a fonte; VEREDITO: APROVADO | REVISAR
+se REVISAR: o redator corrige (até 2 vezes, cada uma revisada); se sobrar erro, versão conservadora.
 """
 
 import json
@@ -13,6 +14,7 @@ from dataclasses import dataclass, field
 import anthropic
 
 import assinatura
+import conferencia
 import fontes
 
 MODELOS = {
@@ -462,18 +464,39 @@ def veredito(revisao):
 
 
 def _redigir_e_revisar(client, modelo, base, anterior, ctx, uso, ao_etapa, ao_evento, esforco, corrigir,
-                       max_rodadas, documento=None, revisao=None):
+                       max_rodadas, documento=None, revisao=None, regra_7b=False):
     """Redator escreve, revisor confere, redator corrige (até max_rodadas) e, se preciso, versão conservadora.
 
+    Com `regra_7b`, a regra de números (conferencia.py) roda antes do revisor: se nenhum número do laudo
+    falhar, o laudo sai sem revisor (status "aprovado_regra"). A regra só decide se o revisor roda; a lista do
+    que ela acusou não vai para o revisor, que confere o laudo inteiro como antes.
     `documento` e `revisao` permitem começar de um laudo e de uma revisão que já existem (sem refazer)."""
     if documento is None:
         ao_etapa("redator")
         documento = rodar_agente(client, modelo, AGENTES["redator"], base + anterior, ctx, uso, ao_evento, esforco)
 
-    if revisao is None:
+    problemas_7b = None
+    if regra_7b and revisao is None:
+        ao_etapa("regra_7b")
+        problemas_7b = conferencia.conferir(documento, ctx.dossie)
+        ao_evento("regra_7b", "conferencia", {"problemas": problemas_7b})
+        if not problemas_7b:
+            return {"documento": documento, "revisoes": [], "veredito": "APROVADO", "status": "aprovado_regra",
+                    "rodadas_correcao": 0, "conferencia_7b": [], "custo_revisor_usd": 0.0}
+
+    custo_revisor = 0.0
+
+    def revisar(doc):
+        nonlocal custo_revisor
         ao_etapa("revisor")
-        revisao = rodar_agente(client, modelo, AGENTES["revisor"], f"{base}\n\nDOCUMENTO:\n{documento}",
-                               ctx, uso, ao_evento, esforco)
+        antes = uso.custo(modelo)
+        rev = rodar_agente(client, modelo, AGENTES["revisor"], f"{base}\n\nDOCUMENTO:\n{doc}", ctx, uso, ao_evento,
+                           esforco)
+        custo_revisor += uso.custo(modelo) - antes
+        return rev
+
+    if revisao is None:
+        revisao = revisar(documento)
     revisoes = [revisao]
 
     rodada = 0
@@ -485,9 +508,7 @@ def _redigir_e_revisar(client, modelo, base, anterior, ctx, uso, ao_etapa, ao_ev
                                  f"problemas graves e médios, e os leves quando a correção for simples; devolva "
                                  f"o documento inteiro, sem comentar a revisão):\n{revisao}",
                                  ctx, uso, ao_evento, esforco)
-        ao_etapa("revisor")
-        revisao = rodar_agente(client, modelo, AGENTES["revisor"], f"{base}\n\nDOCUMENTO:\n{documento}",
-                               ctx, uso, ao_evento, esforco)
+        revisao = revisar(documento)
         revisoes.append(revisao)
 
     status = "aprovado" if veredito(revisao) == "APROVADO" else "pendente"
@@ -503,7 +524,7 @@ def _redigir_e_revisar(client, modelo, base, anterior, ctx, uso, ao_etapa, ao_ev
                                  "documento inteiro, sem comentar a revisão.", ctx, uso, ao_evento, esforco)
         status = "conservador"
     return {"documento": documento, "revisoes": revisoes, "veredito": veredito(revisao), "status": status,
-            "rodadas_correcao": rodada}
+            "rodadas_correcao": rodada, "conferencia_7b": problemas_7b, "custo_revisor_usd": custo_revisor}
 
 
 def _com_uso(res, uso, modelo, resumo):
@@ -514,12 +535,13 @@ def _com_uso(res, uso, modelo, resumo):
 
 
 def executar_consulta(client, modelo, pedido, ctx, ao_etapa, ao_evento, documento_anterior=None,
-                      corrigir=True, esforco=None, max_rodadas=2):
+                      corrigir=True, esforco=None, max_rodadas=2, regra_7b=True):
     """Roda o fluxo completo. ao_etapa(nome) abre uma etapa na interface; ao_evento registra passos.
 
-    A revisão é interna: o redator corrige até `max_rodadas` vezes; se ainda sobrar problema grave ou médio,
-    faz uma versão conservadora que retira o que não pôde ser confirmado. O laudo entregue nunca carrega
-    um erro que o revisor apontou.
+    A regra 7b confere os números; se ela acusar problema, o revisor entra. A revisão é interna: o redator
+    corrige até `max_rodadas` vezes; se ainda sobrar problema grave ou médio, faz uma versão conservadora que
+    retira o que não pôde ser confirmado. O laudo entregue nunca carrega um erro que o revisor apontou.
+    `regra_7b=False` é o fluxo antigo (revisor sempre), usado nas fases C, C2 e D da avaliação.
     """
     uso = Uso()
     anterior = f"\n\nDOCUMENTO ANTERIOR (para atualizar):\n{documento_anterior}" if documento_anterior else ""
@@ -533,7 +555,7 @@ def executar_consulta(client, modelo, pedido, ctx, ao_etapa, ao_evento, document
 
     base = f"PEDIDO DO USUÁRIO:\n{pedido}\n\nDOSSIÊ:\n{_dossie_txt(ctx.dossie)}\n\nNOTAS DO PESQUISADOR:\n{resumo}"
     res = _redigir_e_revisar(client, modelo, base, anterior, ctx, uso, ao_etapa, ao_evento, esforco, corrigir,
-                             max_rodadas)
+                             max_rodadas, regra_7b=regra_7b)
     return _com_uso(res, uso, modelo, resumo)
 
 
@@ -550,7 +572,7 @@ def corrigir_laudo(client, modelo, pedido, resumo, documento, revisao, ctx, ao_e
 
 
 def atualizar_com_documentos(client, modelo, documentos, ctx, ao_etapa, ao_evento, documento_anterior,
-                             pedido_original="", corrigir=True, esforco=None, max_rodadas=2):
+                             pedido_original="", corrigir=True, esforco=None, max_rodadas=2, regra_7b=True):
     """O leitor extrai os fatos dos documentos enviados para o dossiê; depois o laudo é reescrito e revisado.
 
     `documentos`: lista de {"nome", "texto"} (texto extraído) ou {"nome", "bloco"} (bloco de conteúdo da API,
@@ -578,7 +600,7 @@ def atualizar_com_documentos(client, modelo, documentos, ctx, ao_etapa, ao_event
     anterior = (f"\n\nDOCUMENTO ANTERIOR (atualize com as evidências novas dos documentos enviados; elas "
                 f"prevalecem sobre inferências antigas):\n{documento_anterior}")
     res = _redigir_e_revisar(client, modelo, base, anterior, ctx, uso, ao_etapa, ao_evento, esforco, corrigir,
-                             max_rodadas)
+                             max_rodadas, regra_7b=regra_7b)
     return _com_uso(res, uso, modelo, resumo)
 
 

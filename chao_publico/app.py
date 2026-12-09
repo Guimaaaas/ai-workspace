@@ -13,6 +13,7 @@ import pandas as pd
 import streamlit as st
 
 import agentes
+import conferencia
 import exportar
 import fontes
 import historico
@@ -23,6 +24,7 @@ st.set_page_config(page_title="Chão Público", page_icon="🏚️", layout="wid
 ETAPAS = {
     "pesquisador": "🔎 Pesquisador: consultando bases públicas",
     "redator": "✍️ Redator: escrevendo o laudo",
+    "regra_7b": "🔢 Conferindo cada número do laudo no trecho da fonte citada (regra, sem IA)",
     "revisor": "🧐 Revisor: conferindo cada número",
     "correcao": "✍️ Redator: corrigindo o que o revisor apontou",
     "conservador": "✍️ Redator: retirando o que não pôde ser confirmado",
@@ -42,6 +44,8 @@ _CPF = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|(\bCPF[\s:nº°.]{0,6})\d{11}\
 def mascarar_cpf(texto):
     """Troca CPF por ***.***.***-** antes de o texto sair deste computador."""
     return _CPF.sub(lambda m: (m.group(1) or "") + "***.***.***-**", texto)
+
+
 ROTULOS_FERRAMENTA = {
     "web_search": "busca na web", "web_fetch": "lendo página", "ler_pagina": "lendo página (leitura própria)",
     "geocodificar_endereco": "geocodificando", "suscetibilidade_inundacao": "cartas de inundação (SGB)",
@@ -191,6 +195,10 @@ def painel_de_etapas():
             box.warning(f"{nome}: {dados}")
         elif tipo == "fim":
             box.write(f"**{dados['novas_evidencias']} evidências novas no dossiê.**")
+        elif tipo == "regra_7b":
+            n = len(dados["problemas"])
+            box.write("**Todos os números batem com as fontes citadas.** O laudo sai sem passar pelo revisor."
+                      if not n else f"**{n} número(s) sem confirmação no trecho citado.** O revisor vai conferir o laudo.")
 
     return atual, ao_etapa, ao_evento
 
@@ -310,11 +318,15 @@ def secao_anexar(res, chave_widget):
 def mostrar_resultado(res, chave_widget, ultimo=False):
     status = res.get("status", "aprovado" if res.get("veredito") == "APROVADO" else "pendente")
     if DEV and res.get("revisoes") is not None:  # quem desenvolve vê o veredito cru e todas as revisões
-        rotulo = {"aprovado": "aprovado", "conservador": "pendente → versão conservadora", "pendente": "pendente"}
+        rotulo = {"aprovado": "aprovado", "conservador": "pendente → versão conservadora", "pendente": "pendente",
+                  "aprovado_regra": "aprovado pela regra 7b, sem revisor"}
         st.info(f"[dev] veredito: **{rotulo.get(status, status)}** · rodadas de correção: "
                 f"{res.get('rodadas_correcao', '?')}")
     elif status == "aprovado":
         st.caption("✅ Laudo revisado: cada número foi conferido com a fonte citada.")
+    elif status == "aprovado_regra":
+        st.caption("✅ Cada número do laudo foi achado no trecho da fonte citada (conferência automática, sem IA). "
+                   "O texto em volta dos números não passou pelo revisor.")
     elif status == "conservador":
         st.caption("✅ Laudo revisado. Pontos que não puderam ser confirmados nas fontes foram retirados.")
     else:
@@ -333,6 +345,9 @@ def mostrar_resultado(res, chave_widget, ultimo=False):
             st.download_button("⬇️ Baixar dossiê (.json)", json.dumps(dossie, ensure_ascii=False, indent=2),
                                "dossie-chao-publico.json", "application/json", key=f"dos_{chave_widget}")
     if DEV:
+        if res.get("conferencia_7b"):
+            with st.expander(f"[dev] Regra 7b: {len(res['conferencia_7b'])} número(s) acusados"):
+                st.markdown(conferencia.resumo(res["conferencia_7b"], limite=50))
         for i, rev in enumerate(res.get("revisoes") or [], 1):
             with st.expander(f"[dev] Revisão {i}" + (" (última)" if i == len(res["revisoes"]) > 1 else "")):
                 st.markdown(rev)
