@@ -377,10 +377,15 @@ BARRE só os casos óbvios:
 - o imóvel está claramente em uso normal HOJE, com prova recente (dos últimos 12 meses): comércio ou shopping \
 aberto, hospital ou escola funcionando, órgão público atendendo, prédio residencial habitado por moradores, \
 empresa operando no endereço;
-- o pedido não é sobre um imóvel (pergunta genérica, outro assunto).
+- o pedido não é sobre um imóvel (pergunta genérica, outro assunto);
+- o pedido não traz NENHUM sinal de ociosidade (é só um endereço ou um nome, sem dizer vazio, abandonado, \
+fechado, obra parada etc.), a busca não acha nada de abandono, e o IPTU do Recife mostra uso normal: condomínio \
+residencial com várias unidades lançadas, prédio comercial com várias salas, imóvel construído ou reformado há \
+poucos anos. Prédio de apartamentos comum não sai em notícia; o cadastro do IPTU é a prova de que ele existe e é \
+usado como tal.
 
 SIGA (não barre):
-- na dúvida, ou quando a busca não achou nada sobre o imóvel;
+- na dúvida, ou quando a busca não achou nada sobre o imóvel E o pedido diz que ele está vazio ou abandonado;
 - quando o imóvel está ocupado por movimento de moradia ou por famílias sem-teto: essa ocupação não é uso pelo \
 dono, e o abandono pelo dono é justamente o tema do laudo;
 - quando só parte do imóvel está em uso (térreo com loja e andares vazios), ou quando ele fechou há pouco tempo;
@@ -390,8 +395,9 @@ dono, e o abandono pelo dono é justamente o tema do laudo;
 Se o imóvel está em uso normal, BARRE, mesmo que haja notícia de destino. Se está ocupado ou vazio e já tem \
 destino social decidido, AVISE.
 
-Faça no máximo 3 buscas, só para saber se o imóvel está em uso hoje e se já tem destino social decidido. Não pesquise \
-dono, IPTU nem leis.
+Faça no máximo 3 buscas, só para saber se o imóvel está em uso hoje e se já tem destino social decidido. Se o \
+imóvel é no Recife, consulte também `iptu_recife` uma vez, só com o ano mais recente (`anos` com um ano só), para ver \
+o uso e quantas unidades há no endereço. Não pesquise dono, dívida nem leis.
 Responda em até 5 frases, em português claro, dirigidas à pessoa que pediu: o que você encontrou, com o link da \
 fonte e a data dela. Se for barrar, diga por que o laudo não seria útil e que, se a pessoa souber de algo que a busca \
 não mostrou (por exemplo, que o prédio fechou), ela pode pedir o laudo mesmo assim. \
@@ -415,7 +421,8 @@ AGENTES = {
                       + [WEB_FETCH_REVISOR], "high"),
     "leitor": Agente("Leitor de documentos", LEITOR,
                      [f for f in fontes.FERRAMENTAS if f["name"] == "registrar_evidencia"], "medium"),
-    "triagem": Agente("Triagem", TRIAGEM, [{**WEB_SEARCH, "max_uses": 3}], "low"),
+    "triagem": Agente("Triagem", TRIAGEM, [{**WEB_SEARCH, "max_uses": 3}]
+                      + [f for f in fontes.FERRAMENTAS if f["name"] == "iptu_recife"], "low"),
     "lai": Agente("Pedidos de LAI", PEDIDOS_LAI,
                   [f for f in fontes.FERRAMENTAS if f["name"] == "ler_pagina"]
                   + [{**WEB_SEARCH, "max_uses": 6}], "medium"),

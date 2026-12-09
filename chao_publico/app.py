@@ -18,6 +18,7 @@ import conferencia
 import exportar
 import fontes
 import historico
+import tarefas
 
 logging.getLogger("fontTools").setLevel(logging.ERROR)  # avisos de fonte do PDF, sem efeito no resultado
 MARCA = Path(__file__).parent / "marca" / "png"  # identidade visual: marca/gerar_marca.py e .streamlit/config.toml
@@ -74,6 +75,87 @@ ss.setdefault("id_laudo", None)      # laudo desta consulta no histórico (ajust
 ss.setdefault("coordenadas", None)
 ss.setdefault("tela", "inicio")
 ss.setdefault("modo_conversa", False)  # perguntas sobre o laudo, sem mudar o laudo
+
+
+def linha_do_evento(tipo, nome, dados):
+    """Um evento dos agentes vira (tipo_da_linha, texto) para o painel de etapas, ou None."""
+    rot = ROTULOS_FERRAMENTA.get(nome, nome)
+    if tipo in ("web", "ferramenta"):
+        if nome == "registrar_evidencia":
+            return "texto", f"📌 {dados.get('afirmacao', '')}" + (f" — **{dados['valor']}**" if dados.get("valor") else "")
+        detalhe = dados.get("query") or dados.get("url") or dados.get("endereco") or dados.get("termo") or ""
+        if not detalhe and nome == "contratos_federais":
+            detalhe = ", ".join(dados.get("palavras_chave") or [])
+        return "texto", f"· {rot}: `{str(detalhe)[:120]}`" if detalhe else f"· {rot}"
+    if tipo == "resultado" and dados["erro"]:
+        return "texto", f"  ⚠️ {rot} falhou: {dados['resumo'][:160]}"
+    if tipo == "aviso":
+        return "aviso", f"{nome}: {dados}"
+    if tipo == "fim":
+        return "texto", f"**{dados['novas_evidencias']} evidências novas no dossiê.**"
+    if tipo == "regra_7b":
+        n = len(dados["problemas"])
+        return "texto", ("**Todos os números batem com as fontes citadas.** O laudo sai sem passar pelo revisor."
+                         if not n else f"**{n} número(s) sem confirmação no trecho citado.** O revisor vai conferir "
+                         "o laudo.")
+    if tipo == "triagem":
+        return "texto", {"BARRAR": "**O imóvel não parece ocioso.** A pesquisa não vai começar.",
+                         "AVISAR": "**Boa notícia: o imóvel já parece ter um destino social.** A pesquisa espera "
+                                   "você decidir."}.get(dados["decisao"], "**Segue para a pesquisa.**")
+    return None
+
+
+def mensagem_de_erro(e):
+    if isinstance(e, agentes.Recusa):
+        return f"O modelo recusou esta tarefa: {e}"
+    if isinstance(e, anthropic.RateLimitError):
+        return "Limite de uso da sua chave atingido. Espere um pouco ou use um modelo mais barato."
+    if isinstance(e, anthropic.APIStatusError):
+        return f"Erro da API da Anthropic ({e.status_code}): {e.message}"
+    if isinstance(e, anthropic.APIConnectionError):
+        return "Sem conexão com a API da Anthropic."
+    return (f"Falha: {type(e).__name__}: {e}\n\nNo modo assinatura, se for login, rode `claude` no terminal e "
+            "entre de novo.")
+
+
+def integrar_tarefa():
+    """Se a tarefa em segundo plano terminou, o resultado entra na conversa (no script, não na thread)."""
+    t = ss.get("tarefa")
+    if not t or not t.terminou:
+        return
+    del ss["tarefa"]
+    if t.erro:
+        ss.conversa.append({"papel": "assistant", "texto": "⚠️ " + mensagem_de_erro(t.erro)})
+        return
+    res = t.resultado
+    st.toast(f"{t.rotulo} pronto. Veja na tela **Consulta**.", icon="✅")
+    ss.custo_total += res.get("custo_usd") or 0
+    if res.get("status") == "sem_novidade":  # documentos sem fato novo: o laudo fica como está
+        ss.conversa.append({"papel": "assistant", "texto": "ℹ️ **Nenhum fato novo nos documentos: o laudo não "
+                            "mudou.**\n\n" + (res.get("resumo_pesquisa") or "").strip()})
+        return
+    if res.get("status") not in ("barrado", "destinado"):  # barrado e destinado não têm laudo: nada muda
+        ss.dossie, ss.documento, ss.id_laudo = res["dossie"], res["documento"], res["id_historico"]
+        ss.coordenadas = res.get("coordenadas") or ss.coordenadas
+    ss.conversa.append({"papel": "assistant", "texto": res["documento"], "resultado": res})
+
+
+@st.fragment(run_every=3)
+def aviso_de_tarefa():
+    """Na barra lateral, fora da tela Consulta: em que etapa o laudo está."""
+    t = ss.get("tarefa")
+    if not t:
+        return
+    if t.terminou:
+        st.rerun()  # o app reroda, o resultado entra na conversa e o aviso some
+    etapas = t.copia_etapas()
+    etapa = ETAPAS.get(etapas[-1]["nome"], "começando") if etapas else "começando"
+    st.info(f"⏳ **{t.rotulo} em andamento** ({t.minutos()} min)\n\n{etapa}\n\nO resultado aparece na tela "
+            "**Consulta**.")
+
+
+integrar_tarefa()
+ocupado = bool(ss.get("tarefa"))  # um laudo rodando: nada que mude a consulta atual pode começar
 ENV = fontes.ler_env()  # chaves locais de quem roda o app (chao_publico/.env, fora do Git)
 DEV = ENV.get("MODO_DESENVOLVEDOR") == "1"  # mostra revisões e notas internas; a população não vê
 
@@ -116,6 +198,8 @@ with st.sidebar:
       .st-key-nav_{tela} button {{ background: #DCE6EB; color: #1D5266; }}
       .st-key-nav_{tela} button p {{ font-weight: 700; }}
     </style>""")
+    if ocupado and tela != "consulta":
+        aviso_de_tarefa()
     st.divider()
 
     # o modo assinatura só existe com MODO_ASSINATURA=1 no .env local: um app publicado nunca o mostra
@@ -160,7 +244,8 @@ with st.sidebar:
     st.metric("Custo equivalente na API (não cobrado)" if usar_assinatura else "Custo estimado nesta sessão",
               f"US$ {ss.custo_total:.2f}")
     st.caption(f"{len(ss.dossie)} evidências no dossiê")
-    if st.button("🧹 Nova consulta (limpa tudo)", width="stretch"):
+    if st.button("🧹 Nova consulta (limpa tudo)", width="stretch", disabled=ocupado,
+                 help="Espere o laudo em andamento terminar." if ocupado else None):
         for k in ("conversa", "dossie", "documento", "id_laudo", "coordenadas"):
             ss.pop(k)
         ss.custo_total, ss.modo_conversa = 0.0, False
@@ -206,32 +291,38 @@ def painel_de_etapas():
         atual["status"] = st.status(ETAPAS[nome], expanded=True)
 
     def ao_evento(tipo, nome, dados):
-        box = atual["status"]
-        rot = ROTULOS_FERRAMENTA.get(nome, nome)
-        if tipo in ("web", "ferramenta"):
-            if nome == "registrar_evidencia":
-                box.write(f"📌 {dados.get('afirmacao', '')}" + (f" — **{dados['valor']}**" if dados.get("valor") else ""))
-            else:
-                detalhe = dados.get("query") or dados.get("url") or dados.get("endereco") or dados.get("termo") or ""
-                if not detalhe and nome == "contratos_federais":
-                    detalhe = ", ".join(dados.get("palavras_chave") or [])
-                box.write(f"· {rot}: `{str(detalhe)[:120]}`" if detalhe else f"· {rot}")
-        elif tipo == "resultado" and dados["erro"]:
-            box.write(f"  ⚠️ {rot} falhou: {dados['resumo'][:160]}")
-        elif tipo == "aviso":
-            box.warning(f"{nome}: {dados}")
-        elif tipo == "fim":
-            box.write(f"**{dados['novas_evidencias']} evidências novas no dossiê.**")
-        elif tipo == "regra_7b":
-            n = len(dados["problemas"])
-            box.write("**Todos os números batem com as fontes citadas.** O laudo sai sem passar pelo revisor."
-                      if not n else f"**{n} número(s) sem confirmação no trecho citado.** O revisor vai conferir o laudo.")
-        elif tipo == "triagem":
-            box.write({"BARRAR": "**O imóvel não parece ocioso.** A pesquisa não vai começar.",
-                       "AVISAR": "**Boa notícia: o imóvel já parece ter um destino social.** A pesquisa espera você "
-                                 "decidir."}.get(dados["decisao"], "**Segue para a pesquisa.**"))
+        linha = linha_do_evento(tipo, nome, dados)
+        if linha:
+            (atual["status"].warning if linha[0] == "aviso" else atual["status"].write)(linha[1])
 
     return atual, ao_etapa, ao_evento
+
+
+def mostrar_etapas(tarefa):
+    """Redesenha o andamento de uma tarefa em segundo plano, a partir do que ela anotou."""
+    etapas = tarefa.copia_etapas()
+    for i, e in enumerate(etapas):
+        ultima = i == len(etapas) - 1
+        with st.status(ETAPAS.get(e["nome"], "⏳ Começando"), state="running" if ultima else "complete",
+                       expanded=ultima):
+            for tipo, texto in e["linhas"][-60:]:
+                (st.warning if tipo == "aviso" else st.write)(texto)
+    if not etapas:
+        st.status("⏳ Começando", state="running")
+
+
+@st.fragment(run_every=2)
+def andamento_da_tarefa():
+    """Na tela Consulta: o andamento ao vivo. Quando a tarefa termina, reroda o app para o resultado entrar."""
+    t = ss.get("tarefa")
+    if not t:
+        return
+    if t.terminou:
+        st.rerun()
+    mostrar_etapas(t)
+    st.caption(f"⏳ {t.rotulo} em andamento há {t.minutos()} min. Pode navegar pelas outras telas: o trabalho "
+               "continua e o resultado aparece aqui quando terminar. Se a aba for recarregada, o laudo ainda é salvo em "
+               "**Laudados** ao terminar.")
 
 
 @st.cache_data(show_spinner=False, max_entries=50)
@@ -258,7 +349,7 @@ def secao_pedidos_lai(res, chave_widget):
             st.markdown(res["pedidos_lai"])
             botoes_download(res["pedidos_lai"], "pedidos-lai-chao-publico", f"lai_{chave_widget}", "pedidos")
         return
-    if not pronto:
+    if not pronto or ocupado:
         return
     if st.button("📨 Gerar os pedidos de LAI que fecham as lacunas do laudo", key=f"gerar_lai_{chave_widget}"):
         atual, ao_etapa, ao_evento = painel_de_etapas()
@@ -322,7 +413,7 @@ def preparar_documentos(arquivos):
 
 def secao_anexar(res, chave_widget):
     """Envio de documentos (matrícula, resposta de LAI…) que atualizam o dossiê e o laudo."""
-    if not pronto:
+    if not pronto or ocupado:
         return
     with st.expander("📎 Anexar documentos para atualizar o laudo (matrícula, resposta de LAI, certidão…)"):
         st.caption("O leitor extrai os fatos do documento para o dossiê. Se houver fato novo, o laudo é reescrito "
@@ -339,30 +430,26 @@ def secao_anexar(res, chave_widget):
                 st.warning(p)
             if not docs:
                 return
-            atual, ao_etapa, ao_evento = painel_de_etapas()
-            ctx = fontes.Contexto(chave_transp, ss.dossie, chave_dados_gov)
+            # tudo o que a thread usa é capturado aqui: ela não lê o session_state
+            cliente, mod, corr, esf = novo_cliente(), modelo, corrigir, esforco
+            ctx = fontes.Contexto(chave_transp, list(ss.dossie), chave_dados_gov)
             pedido_original = next((m["texto"] for m in ss.conversa if m["papel"] == "user"), "")
-            novo = com_tratamento(lambda: agentes.atualizar_com_documentos(
-                novo_cliente(), modelo, docs, ctx, ao_etapa, ao_evento, res["documento"], pedido_original,
-                corrigir=corrigir, esforco=esforco), atual)
-            if novo and novo.get("status") == "sem_novidade":  # o laudo fica como está: nada a salvar
-                atual["status"].update(state="complete", expanded=False)
-                ss.custo_total += novo["custo_usd"]
-                ss.conversa.append({"papel": "user", "texto": "📎 Documentos anexados: "
-                                    + ", ".join(d["nome"] for d in docs)})
-                ss.conversa.append({"papel": "assistant", "texto": "ℹ️ **Nenhum fato novo nos documentos: o laudo "
-                                    "não mudou.**\n\n" + (novo.get("resumo_pesquisa") or "").strip()})
-                st.rerun()
-            elif novo:
-                novo["dossie"] = list(ss.dossie)
-                ss.id_laudo = historico.salvar(novo, pedido_original, ss.coordenadas, modelo, id_existente=ss.id_laudo)
-                novo["id_historico"] = ss.id_laudo
-                ss.documento = novo["documento"]
-                ss.custo_total += novo["custo_usd"]
-                ss.conversa.append({"papel": "user", "texto": "📎 Documentos anexados: "
-                                    + ", ".join(d["nome"] for d in docs)})
-                ss.conversa.append({"papel": "assistant", "texto": novo["documento"], "resultado": novo})
-                st.rerun()
+            laudo, id_laudo, coord, lai = res["documento"], ss.id_laudo, ss.coordenadas, res.get("pedidos_lai")
+
+            def trabalho(t):
+                novo = agentes.atualizar_com_documentos(cliente, mod, docs, ctx, t.ao_etapa, t.ao_evento, laudo,
+                                                        pedido_original, corrigir=corr, esforco=esf)
+                if novo.get("status") != "sem_novidade":  # salvo pela thread: não se perde se a aba fechar
+                    novo["dossie"], novo["pedidos_lai"] = list(ctx.dossie), lai
+                    novo["id_historico"] = historico.salvar(novo, pedido_original, coord, mod, pedidos_lai=lai,
+                                                            id_existente=id_laudo)
+                return novo
+
+            ss.conversa.append({"papel": "user", "texto": "📎 Documentos anexados: "
+                                + ", ".join(d["nome"] for d in docs)})
+            ss.tarefa = tarefas.Tarefa("documentos", "Atualização do laudo", trabalho, linha_do_evento)
+            ss.modo_conversa = False
+            st.rerun()
 
 
 def mostrar_barrado(res, chave_widget, ultimo):
@@ -384,7 +471,7 @@ def mostrar_barrado(res, chave_widget, ultimo):
     st.markdown(res["documento"])
     if ultimo and res.get("pedido"):
         st.caption(dica)
-        if st.button(botao, key=f"forcar_{chave_widget}", type="primary"):
+        if st.button(botao, key=f"forcar_{chave_widget}", type="primary", disabled=ocupado):
             ss.forcar_pedido = res["pedido"]
             st.rerun()
 
@@ -409,7 +496,7 @@ def mostrar_resultado(res, chave_widget, ultimo=False):
         st.caption("⚠️ Revisão incompleta: confira as fontes antes de usar o laudo.")
     st.markdown(res["documento"])
     botoes_download(res["documento"], "laudo-chao-publico", chave_widget)
-    if ultimo and pronto and not ss.modo_conversa:
+    if ultimo and pronto and not ocupado and not ss.modo_conversa:
         if st.button("💬 Tirar dúvidas sobre este laudo", key=f"conversa_{chave_widget}", width="stretch"):
             ss.modo_conversa = True
             st.rerun()
@@ -635,9 +722,10 @@ if tela == "laudados":
             # as ações ficam no topo: o laudo é longo, e embaixo dele ninguém acha os botões
             c1, c2, c3 = st.columns(3)
             if c1.button("💬 Tirar dúvidas sobre este laudo", key=f"conversar_{r['id']}", width="stretch",
-                         type="primary", disabled=not pronto):
+                         type="primary", disabled=not pronto or ocupado):
                 abrir_na_consulta(r, conversar=True)
-            if c2.button("✏️ Abrir na consulta (ajustar, pedidos de LAI)", key=f"abrir_{r['id']}", width="stretch"):
+            if c2.button("✏️ Abrir na consulta (ajustar, pedidos de LAI)", key=f"abrir_{r['id']}", width="stretch",
+                         disabled=ocupado):
                 abrir_na_consulta(r)
             if c3.button("🔄 Verificar novidades", key=f"verificar_{r['id']}", width="stretch", disabled=not pronto):
                 verificar_novidades([r])
@@ -680,8 +768,11 @@ for i, m in enumerate(ss.conversa):
             mostrar_resultado(m["resultado"], i, ultimo=(i == ultimo_laudo))
         else:
             st.markdown(m["texto"])
+if ocupado:
+    with st.chat_message("assistant"):
+        andamento_da_tarefa()
 
-conversando = ss.modo_conversa and bool(ss.documento)
+conversando = ss.modo_conversa and bool(ss.documento) and not ocupado
 if conversando:
     c1, c2 = st.columns([3, 1], vertical_alignment="center")
     c1.info("💬 **Modo conversa:** pergunte sobre o laudo. As respostas saem só do laudo e do dossiê, e o laudo "
@@ -690,8 +781,9 @@ if conversando:
         ss.modo_conversa = False
         st.rerun()
 pedido = st.chat_input("Pergunte sobre o laudo…" if conversando else
+                       "Aguarde: o laudo em andamento precisa terminar antes do próximo pedido" if ocupado else
                        "Descreva o imóvel (endereço, nome do prédio, dono…) ou peça um ajuste no laudo",
-                       disabled=not pronto)
+                       disabled=not pronto or ocupado)
 if not ss.conversa:
     st.caption("⚠️ " + AVISO_ENVIO)
 if pedido:
@@ -702,7 +794,7 @@ if not pronto and not ss.conversa:
 
 # "Gerar o laudo mesmo assim" depois de a triagem barrar: o mesmo pedido, sem triagem
 forcar = False
-if not pedido and pronto and ss.get("forcar_pedido"):
+if not pedido and pronto and not ocupado and ss.get("forcar_pedido"):
     pedido, forcar = ss.pop("forcar_pedido"), True
 
 if pedido and conversando and not forcar:
@@ -726,27 +818,23 @@ elif pedido:
     ss.modo_conversa = False  # um laudo novo ou um ajuste encerra a conversa sobre o laudo anterior
     if not forcar:
         ss.conversa.append({"papel": "user", "texto": pedido})
-        with st.chat_message("user"):
-            st.markdown(pedido)
+    # o laudo roda numa thread (tarefas.py): trocar de tela não interrompe. Tudo o que ela usa é capturado aqui.
+    cliente, mod, corr, esf = novo_cliente(), modelo, corrigir, esforco
+    ctx = fontes.Contexto(chave_transp, list(ss.dossie), chave_dados_gov)
+    anterior, id_laudo, coord = ss.documento, ss.id_laudo, ss.coordenadas
+    lai = next((m["resultado"].get("pedidos_lai") for m in reversed(ss.conversa) if m.get("resultado")), None)
 
-    with st.chat_message("assistant"):
-        ctx = fontes.Contexto(chave_transp, ss.dossie, chave_dados_gov)
-        atual, ao_etapa, ao_evento = painel_de_etapas()
-        res = com_tratamento(lambda: agentes.executar_consulta(
-            novo_cliente(), modelo, pedido, ctx, ao_etapa, ao_evento, documento_anterior=ss.documento,
-            corrigir=corrigir, esforco=esforco, triar=not forcar), atual)
-        if res and res.get("status") in ("barrado", "destinado"):  # nada é salvo: não há laudo
-            atual["status"].update(state="complete", expanded=False)
-            ss.custo_total += res["custo_usd"]
-            ss.conversa.append({"papel": "assistant", "texto": res["documento"], "resultado": res})
-            mostrar_resultado(res, len(ss.conversa) - 1, ultimo=True)
-        elif res:
-            atual["status"].update(state="complete", expanded=False)
-            res["dossie"] = list(ss.dossie)
-            ss.coordenadas = ctx.coordenadas or ss.coordenadas
-            ss.id_laudo = historico.salvar(res, pedido, ss.coordenadas, modelo, id_existente=ss.id_laudo)
-            res["id_historico"] = ss.id_laudo
-            ss.documento = res["documento"]
-            ss.custo_total += res["custo_usd"]
-            ss.conversa.append({"papel": "assistant", "texto": res["documento"], "resultado": res})
-            mostrar_resultado(res, len(ss.conversa) - 1, ultimo=True)
+    def trabalho(t):
+        res = agentes.executar_consulta(cliente, mod, pedido, ctx, t.ao_etapa, t.ao_evento,
+                                        documento_anterior=anterior, corrigir=corr, esforco=esf, triar=not forcar)
+        if res.get("status") in ("barrado", "destinado"):  # não há laudo: nada a salvar
+            return res
+        res["dossie"], res["coordenadas"] = list(ctx.dossie), ctx.coordenadas or coord
+        res["pedidos_lai"] = lai if anterior else None  # um ajuste mantém os pedidos de LAI já gerados
+        # salvo pela thread: se a aba for fechada no meio, o laudo ainda aparece em Laudados
+        res["id_historico"] = historico.salvar(res, pedido, res["coordenadas"], mod, pedidos_lai=res["pedidos_lai"],
+                                               id_existente=id_laudo)
+        return res
+
+    ss.tarefa = tarefas.Tarefa("consulta", "Laudo" if not anterior else "Ajuste do laudo", trabalho, linha_do_evento)
+    st.rerun()
