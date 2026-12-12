@@ -20,7 +20,7 @@ import fontes  # noqa: E402
 
 SAIDA = RAIZ.parent / "dados" / "avaliacao"
 FASES = ("A", "B", "C", "D", "C2", "D2", "D3")
-NOMES_FASE = {"A": "Claude puro (claude.ai)", "B": "Claude com o nosso prompt (só web)",
+NOMES_FASE = {"A": "Claude puro (só o pedido, só web)", "B": "Claude com o nosso prompt (só web)",
               "C": "Chão Público sem revisor", "D": "Chão Público completo",
               # versão 2: vínculo lote-imóvel, leis lidas, datas e contas marcadas, links clicáveis, revisor focado
               "C2": "Chão Público v2 sem revisor", "D2": "Chão Público v2: correção sobre o laudo da C2",
@@ -30,7 +30,7 @@ NOMES_FASE = {"A": "Claude puro (claude.ai)", "B": "Claude com o nosso prompt (s
 # o verificador deve ser um modelo DIFERENTE do que gerou os laudos (cuidado 2.4.2)
 MODELO_VERIFICADOR = "claude-sonnet-5-5"
 
-FASES_MANUAIS = ("A",)  # rodada à mão no claude.ai, cada laudo numa conversa nova
+FASES_MANUAIS = ("A",)  # com --manual: à mão no claude.ai, como no piloto (no E1, automática)
 PROMPT_FASE_B = RAIZ / "prompt_fase_b.md"  # o nosso prompt; o pedido do caso entra no lugar de {pedido}
 
 # campos que a cobertura mede (2.3). Cada caso diz quais espera em casos.json.

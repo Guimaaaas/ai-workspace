@@ -1,6 +1,7 @@
 """Gera os laudos das fases (2.2) sobre os mesmos casos.
 
-    python -m avaliacao.rodar A          # fase manual: escreve os textos para colar no claude.ai
+    python -m avaliacao.rodar A B C2 D3  # o E1 (emenda de 12/12/2026: a fase A também é automática)
+    python -m avaliacao.rodar A --manual # fase A à mão: escreve os textos para colar no claude.ai
     python -m avaliacao.rodar B C2 D2 D3 # fases automáticas (modo assinatura; --api para usar a chave)
     opções: --casos id1,id2  --modelo claude-opus-5-5  --api  --refazer
 
@@ -8,7 +9,11 @@ C2, D2 e D3 partem da mesma pesquisa e do mesmo laudo (os da C2), para que a dif
 revisão. D2: o revisor roda sempre. D3: a regra 7b confere os números do laudo da C2; se nada falhar, o laudo
 sai como está, sem revisor; se falhar, a D3 é a D2 (reaproveitada, se já existir). Rode C2 antes de D2 e D3.
 
-Fase A, no claude.ai: conta sem histórico, memória desligada, busca na web ligada, sem instruções
+Fase A automática (E1, emenda de 12/12/2026): o mesmo agente neutro da fase B (system "Você é o Claude",
+busca e leitura na web, mesmo modelo e esforço), mas a mensagem é só o pedido do caso, sem o nosso prompt.
+Assim A − B mede só o prompt.
+
+Fase A à mão (--manual, como no piloto), no claude.ai: conta sem histórico, memória desligada, busca na web ligada, sem instruções
 personalizadas, UMA CONVERSA NOVA POR LAUDO. Salve a resposta inteira, com os links, em
 dados/avaliacao/laudos/<fase>/<id>.md e o tempo em <id>.json: {"tempo_s": 95, "modelo": "o que o claude.ai mostrar"}.
 """
@@ -50,9 +55,10 @@ SISTEMA_B = ("Você é o Claude, um assistente de IA. Use a busca e a leitura de
 AGENTE_B = agentes.Agente("Fase B", SISTEMA_B, [agentes.WEB_SEARCH, agentes.WEB_FETCH], "high")
 
 
-def _rodar_b(client, modelo, caso):
+def _rodar_b(client, modelo, caso, fase="B"):
+    """Fases A e B: o mesmo agente neutro; a A recebe só o pedido, a B recebe o pedido dentro do nosso prompt."""
     uso = agentes.Uso()
-    texto = agentes.rodar_agente(client, modelo, AGENTE_B, texto_fase("B", caso), comum.contexto(), uso,
+    texto = agentes.rodar_agente(client, modelo, AGENTE_B, texto_fase(fase, caso), comum.contexto(), uso,
                                  comum.log, max_iter=60)
     tokens = {"entrada": uso.entrada, "saida": uso.saida, "cache_lido": uso.cache_lido,
               "cache_gravado": uso.cache_gravado, "buscas_web": uso.buscas}
@@ -99,8 +105,8 @@ def rodar_caso(fase, caso, client, modelo):
     base_c2 = None
     if fase == "D3":
         return _rodar_d3(caso, client, modelo)
-    if fase == "B":
-        res, dossie = _rodar_b(client, modelo, caso)
+    if fase in ("A", "B"):
+        res, dossie = _rodar_b(client, modelo, caso, fase)
     elif fase == "D2":
         # mesma pesquisa, mesmo laudo e mesma revisão da C2; só a correção é nova
         base_c2, doc_c2 = _base_c2("D2", caso)
@@ -135,6 +141,7 @@ def main():
     ap.add_argument("--modelo", default="claude-opus-5-5", choices=list(agentes.MODELOS))
     ap.add_argument("--api", action="store_true", help="usa a chave da API em vez do login do Claude Code")
     ap.add_argument("--refazer", action="store_true")
+    ap.add_argument("--manual", action="store_true", help="fase A à mão no claude.ai, como no piloto")
     a = ap.parse_args()
 
     casos = comum.carregar_casos()
@@ -142,7 +149,7 @@ def main():
         casos = [c for c in casos if c["id"] in a.casos.split(",")]
     client = None
     for fase in a.fases:
-        if fase in comum.FASES_MANUAIS:
+        if fase in comum.FASES_MANUAIS and a.manual:
             textos_manuais(fase, casos)
             continue
         client = client or comum.cliente(a.api)

@@ -147,6 +147,11 @@ submeter. o E4 "yes" do Chão Público na tabela é o que o sistema promete; o q
   silencioso. no piloto, a regra 7b acusou os 6 laudos, então a D3 sairia igual à D2 nos 6: a troca deve mudar
   pouco o número, e o resultado diz se mudou. as ablações que ficam: A − B (o prompt), C − B (as ferramentas e
   o dossiê), D − C (a revisão).
+- **12/12/2026, segunda emenda, também antes de rodar:** a fase A roda por script, não à mão no claude.ai: o
+  mesmo agente neutro da B (system "Você é o Claude", busca e leitura na web, Opus 5.5, mesmo esforço),
+  recebendo só o pedido. **motivo:** à mão, uns 3 laudos por sessão da assinatura, cerca de 5 dias para os 15.
+  **consequência:** A − B mede só o prompt; a A do E1 não é a do piloto (o claude.ai tem interface e busca
+  próprias), e o artigo precisa dizer isso. a hipótese D − B não depende da A.
 
 ## marco 5 · resultados e discussão
 

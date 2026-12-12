@@ -71,6 +71,14 @@ nosso prompt e só busca na web (B).
 > C = a C2 do piloto (sem correção) e D = a D3 (regra 7b, revisor só quando ela acusa), que é o app de hoje.
 > a hipótese abaixo passa a valer para **D − B**, com o mesmo limiar. motivo e detalhes no
 > [artigo.md, marco 4](artigo.md).
+>
+> **segunda emenda de 12/12/2026, também antes de rodar qualquer um dos 15:** a fase A deixa de ser feita à mão
+> no claude.ai e roda por script: o mesmo agente da fase B (system neutro "Você é o Claude", busca e leitura na
+> web, Opus 5.5, mesmo esforço), recebendo só o pedido do caso, sem o nosso prompt. **motivo:** à mão, a
+> assinatura só comporta uns 3 laudos por sessão, e os 15 levariam cerca de 5 dias. **o que muda:** a A deixa de
+> ser o claude.ai com a interface, a memória e o modelo que ele escolher, e A − B passa a medir só o prompt. o
+> claude.ai pode buscar e ler de outro jeito, então a A do E1 não é a mesma A do piloto, e o artigo diz isso.
+> a hipótese (D − B) não usa a A.
 
 **o jeito de hoje:** a fase A do piloto: uma liderança abre o claude.ai, liga a busca e pede "monta pra mim um
 laudo… coloca as fontes". e a fase B, o mesmo pedido com o nosso prompt num agente só com busca e leitura na
