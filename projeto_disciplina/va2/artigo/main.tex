@@ -1,0 +1,202 @@
+%% Chão Público: artigo para o ACM COMPASS (papers track).
+%% Formato da chamada: ACM de uma coluna, anônimo para revisão duplo-cega.
+%% No Overleaf: novo projeto a partir de "ACM Conference Proceedings Primary Article" e troque este
+%% arquivo e o referencias.bib pelos daqui (a classe acmart já vem no Overleaf).
+\documentclass[manuscript,screen,review,anonymous]{acmart}
+
+\setcopyright{none}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+
+\begin{document}
+
+\title{[título: o problema e a abordagem · marco 6]}
+
+%% revisão duplo-cega: autores e afiliações ficam em branco na submissão
+\author{Anonymous Author(s)}
+\affiliation{\institution{Anonymous Institution}\country{Anonymous}}
+
+\begin{abstract}
+[resumo em cinco movimentos: problema, proposta, método, resultado com número, conclusão · marco 6]
+\end{abstract}
+
+\keywords{[palavras-chave]}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+% marco 1 · rascunho de 12/12/2026. de onde veio cada frase: artigo.md, marco 1.
+
+% 1. o problema e quem sofre (brw § 1; números: Celestino 2026 e Folha PE 2026)
+Brazilian city centres hold thousands of empty buildings while families lack a home.
+Recife has an estimated 95 thousand unoccupied dwellings and a housing deficit of about 70 thousand
+households~\cite{Celestino2026}. In its centre alone, the city government has identified idle and unfinished
+buildings with more than 116 thousand m\textsuperscript{2} of built area; of the 38 properties it considers
+subject to compulsory use, 26 have been notified and only five have reached the progressive property
+tax~\cite{FolhaPE2026}. The Brazilian Constitution and the City Statute (Law 10,257/2001) already require
+property to fulfil a social function and give municipalities the instruments to enforce it: compulsory
+use, a property tax that rises every year the building stays idle, and expropriation. Housing movements are
+the ones pressing for these instruments to be used, and to do so they must prove, building by building, who
+owns the property, how much it costs the public, whether the city is taxing it as the law requires, and
+whether it could serve a social use. That proof is scattered across records that no single database links
+(land registry, property-tax rolls, federal property registry, public contracts, risk maps), and assembling
+it calls for legal and technical expertise that these movements rarely have.
+
+% 2. o que se usa hoje e onde falha (cmp § 6, a frase, e cmp § 2)
+Existing efforts fall into three groups, and none gives a movement that proof when it needs it. Manual
+surveys did the work once: in 2018, a housing campaign listed 42 vacant buildings in one central
+neighbourhood of Recife with their property-tax debt~\cite{Habitat2018}, and after the 2024 floods in Porto
+Alegre architects counted idle public buildings for displaced families~\cite{UFRGS2024}; neither was
+repeated, and the evidence ages. Institutional tools depend on the agency's will: São Paulo publishes
+which properties it notified for compulsory use~\cite{CEPEUC2024}, and the federal Imóvel da Gente program
+allocates idle federal properties~\cite{ImovelDaGente2024}, but both cover only what the government itself
+chooses to list. Finally, tools for access to information help citizens request public records~\cite{LAIA2025,Warren_2025},
+but they stop at the request and do not assemble the evidence into a document that can be filed.
+
+% 3. a proposta e o óbvio abandonado (resposta do aluno, 12/12/2026; brw § 2, clichê do app de denúncia;
+%    cmp § 8, "dar poder à população")
+The obvious answer would be one more app for reporting abandoned buildings, but the government already
+knows they are empty: what is missing is not the report but the proof that obliges it to act. We present
+Chão Público (``public ground''), a tool that gives civil society the means to hold the government to the
+social function of property. A team of AI agents queries public databases directly (municipal property-tax
+records, the federal property registry, flood-risk maps, public contracts, legislation and the press),
+records every fact in an evidence dossier with its link and excerpt, and writes a report in which every
+number carries its source and is checked against that source before it reaches the reader. The report
+can be produced again for any property, whenever a movement needs it, and comes with ready-to-file
+freedom-of-information requests for the gaps it could not close.
+
+% 4. as contribuições (cmp § 6; cada uma ligada a uma seção ou ao E1)
+Our contributions are:
+\begin{itemize}
+  \item Chão Público, an open-source multi-agent system that turns an idle property into a report with a
+        source for every number, built to be used by housing movements (Section~\ref{sec:method});
+  \item an evaluation on 15 properties in Recife not used during development, comparing the system with a
+        general-purpose assistant used as a movement would use it today, measuring how many cited claims the
+        cited source does not support (Sections~\ref{sec:design} and~\ref{sec:results}).
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+% marco 2 · rascunho de 12/12/2026. de onde veio cada frase: artigo.md, marco 2 (fichas do cmp § 3 e
+% de artigos_e_teste.md § 1). as abordagens, a diferença e a concessão foram propostas pela IA e aprovadas
+% pelo aluno em 12/12/2026.
+Work related to Chão Público falls into three lines: research on how social movements use public data,
+systems that place a language model between people and the state or its official sources, and methods that
+detect vacant buildings from data. Table~\ref{tab:compare} compares the closest works on six axes.
+
+\subsection{Public data in the hands of social movements}
+\label{sec:related:movements}
+% cmp § 3 e § 4 (RequestAtlas, Situating Datasets, Careful Data Tinkering); cmp § 7 (From Data Activism)
+RequestAtlas~\cite{Warren_2025} supports the slow and iterative process of requesting public records: it
+tracks each request, helps the requester check whether the agency's response is complete, and supports the
+negotiation that follows. Its authors report that their first attempts to use AI in this process did not
+work, and that human expertise remained essential. Tran et al.\ worked with the Housing Justice League, a
+tenant movement in Atlanta, to make public eviction data actionable for organizing, and argue that public
+data serves a movement only when researchers join its struggle as ``data accomplices''~\cite{Tran2024}. In
+earlier work they described how the same movement already handles data around its tenant hotline, in
+homemade and fragmented databases~\cite{Tran2022}. Andrus et al.\ offer the strongest critique of a tool like
+ours: housing activists in the San Francisco Bay Area are disempowered by data even when they appropriate
+it~\cite{Andrus2025}.
+
+These works either stop at the request, or depend on researchers who prepare the data by hand for one
+movement in one city. Chão Público queries the public databases itself and assembles, for any property, a
+report that a movement can file. We concede that every one of these works was built with, or studied, people
+who live the problem, while our system has not yet been used by a movement. Andrus et al.'s warning also
+applies to us: a sourced report may come to weigh more than the movement's own knowledge of the building. We
+take it as a design constraint: the report states the facts and the gaps, and does not choose what the
+property should become.
+
+\subsection{Language models between citizens and the state}
+\label{sec:related:llm}
+% artigos_e_teste.md § 1.1 (ASHABot, Jo et al.) e § 1.2 (EpiNarrate, Magesh et al.); cmp § 3
+ASHABot~\cite{Ramjee2025} answers community health workers in India over WhatsApp using only official
+guidelines, and forwards what it cannot answer to a supervising nurse; it was deployed with 20 workers for
+two months, and its authors treat the model as a fallible and complementary resource. Jo et
+al.~\cite{Jo2025} interviewed applicants to a United States food-assistance program about using language
+models to deal with the benefits system. They frame the problem as \emph{administrative burden}, the cost
+that dealing with bureaucracy imposes on citizens, and discuss the risk of trusting the model too much.
+
+Two other works show why a general-purpose model cannot simply be asked for the answer. EpiNarrate~\cite{Datta2026}
+uses agents to write public-health reports from epidemiological scenario projections, separating the
+computation of the numbers from the writing of the text, and reports that prompting a model directly to
+summarise the data often leads to inconsistencies and omissions. Magesh et al.~\cite{Magesh2025} ran a
+pre-registered evaluation of leading commercial legal research tools: even with retrieval over legal
+databases, they gave incorrect answers or cited a source that does not support the claim in 17\% to 33\% of
+queries.
+
+Chão Público shares EpiNarrate's separation between the evidence and the text, and takes Magesh et al.'s
+failure mode, a citation that does not support its claim, as the quantity to measure. It differs from these
+works in what it produces: not an answer to a question, but a document with which civil society can hold the
+government to the law. We concede that ASHABot was deployed in the field and that Jo et al.\ heard real users,
+while our evaluation is offline, on 15 properties.
+
+\subsection{Detecting vacant buildings from data}
+\label{sec:related:vacancy}
+% cmp § 3 (Zou e Wang; Baba et al.)
+Zou and Wang~\cite{Zou2021} detect individual abandoned houses in Detroit with convolutional networks over
+street-level images. Baba et al.~\cite{Baba2020} estimate where vacant houses are in Wakayama, Japan, with
+gradient-boosted trees over the municipal registry and water-consumption data. Both answer whether a house is
+empty; neither says who owns it, whether the city is taxing it as the law requires, or what could be done with
+it, which is what a movement must prove. Baba et al.\ also depend on data that the municipality does not
+publish. We concede that both find vacancy at the scale of a whole city without a site visit, while Chão
+Público starts from a property that someone already points to.
+
+\begin{table}[t]
+  \caption{Chão Público and the closest tools and papers. \textbf{E1}: used by people outside the state
+  (a movement, an NGO, a citizen). \textbf{E2}: the data comes in on its own, without manual collection.
+  \textbf{E3}: the output is about one property, request or case, not an aggregate. \textbf{E4}: every number
+  has a source the reader can check. \textbf{E5}: already used by those who face the problem, outside a test.
+  \textbf{E6}: works in more than one place. ``?'' means we found no evidence either way.}
+  \label{tab:compare}
+  % a matriz do cmp § 5, sem mudar nenhuma célula; ◐ virou "partly"
+  \begin{tabular}{lcccccc}
+    \toprule
+    Work & E1 & E2 & E3 & E4 & E5 & E6 \\
+    \midrule
+    LAIA~\cite{LAIA2025} & yes & no & yes & ? & no & yes \\
+    Moradia no Centro~\cite{Habitat2018} & yes & no & yes & partly & yes & no \\
+    596 Acres~\cite{LivingLots} & yes & ? & yes & ? & yes & no \\
+    RequestAtlas~\cite{Warren_2025} & yes & no & yes & partly & ? & yes \\
+    Situating Datasets~\cite{Tran2024} & yes & partly & ? & ? & yes & no \\
+    EpiNarrate~\cite{Datta2026} & no & yes & no & partly & no & partly \\
+    \midrule
+    Chão Público & yes & yes & yes & yes & no & partly \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:compare} shows where the system stands. It is the only work that combines the first four
+axes: it serves people outside the state, fetches the data itself, reports on one property, and gives a
+source for every number. It loses on the last two. No movement has used it outside our tests, and although
+geocoding, the federal property registry, flood-risk maps, company records and legislation cover all of
+Brazil, the property-tax records are connected only for Recife.
+
+\section{The Chão Público System}
+\label{sec:method}
+% marco 3: figura do fluxograma (flx), uma subseção por componente
+% (recebe → faz, com → produz; onde roda; custo medido ou estimado),
+% a técnica base do tec com referência, e a reprodução
+
+\section{Experimental Design}
+\label{sec:design}
+% marco 4: hipótese e o número que a derruba, procedimento, dados,
+% linhas de base e ablação, ética, emendas datadas
+
+\section{Results and Discussion}
+\label{sec:results}
+% marco 5: tabela hipótese → resultado (n, IC) → veredito, ablação e erros com exemplos reais,
+% discussão, limitações
+
+\section{Conclusion}
+\label{sec:conclusion}
+% marco 6: responde a cada contribuição da introdução
+
+\section*{Generative AI Disclosure}
+% exigido pela política de autoria da ACM: dizer onde e como a IA generativa foi usada
+[preencher]
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{referencias}
+
+\end{document}

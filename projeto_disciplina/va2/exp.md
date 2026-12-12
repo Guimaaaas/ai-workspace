@@ -67,6 +67,11 @@ No piloto fizemos 6 casos, para o experimento serão 15 imóveis.
 tem menos **erro silencioso** (afirmação com fonte ao lado, que a fonte não sustenta) do que o Claude com o
 nosso prompt e só busca na web (B).
 
+> **emenda de 12/12/2026, antes de rodar qualquer um dos 15:** o E1 roda só A, B, C e D, na versão atual:
+> C = a C2 do piloto (sem correção) e D = a D3 (regra 7b, revisor só quando ela acusa), que é o app de hoje.
+> a hipótese abaixo passa a valer para **D − B**, com o mesmo limiar. motivo e detalhes no
+> [artigo.md, marco 4](artigo.md).
+
 **o jeito de hoje:** a fase A do piloto: uma liderança abre o claude.ai, liga a busca e pede "monta pra mim um
 laudo… coloca as fontes". e a fase B, o mesmo pedido com o nosso prompt num agente só com busca e leitura na
 web, que é a regra mais simples que já entrega um laudo com fonte.
